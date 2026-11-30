@@ -12,7 +12,7 @@ public struct KinescopeConfig {
     let endpoint: String
     /// Referer for direct loading of public videos from kinescope
     let referer: String
-    /// Dashboard token for `api.kinescope.io`. Playback of a public video does not need it.
+    /// Kinescope API token for `api.kinescope.io`. Playback of a public video does not need it.
     public let apiKey: String?
     /// `User-Agent` for video metadata, the stream, and subtitles, like `userAgent` in the web player embed.
     /// `nil` keeps the system value. The server picks the DRM by it: a value that looks like Safari 18

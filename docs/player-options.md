@@ -6,7 +6,7 @@
 
 | Field | Role |
 | --- | --- |
-| `videoId` | Dashboard or embed id |
+| `videoId` | Video id from Kinescope API or the embed id |
 | `looped` | Start again at the end |
 | `repeatingMode` | Retry policy for failed loads |
 | `localPlaybackURL` | File URL instead of the network stream |
@@ -59,7 +59,7 @@ player.disableSubtitles()
 | `preload` | `player.setPreload(_:)` |
 | `baseUrl` | `KinescopeConfig(endpoint:)`, for the whole app |
 | `userAgent` | `KinescopeConfig(userAgent:)`, for the whole app |
-| `watermark` | From the dashboard, see [Customization](customization.md#watermark) |
+| `watermark` | From Kinescope API (video metadata), see [Customization](customization.md#watermark) |
 
 ## Background video
 

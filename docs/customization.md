@@ -12,7 +12,7 @@ That sets the timeline active color and the overlay play background. The default
 
 ## Watermark
 
-The watermark is set up in the Kinescope dashboard for the player template, not in code. The player gets it from the video metadata (`sdk.watermark`) and draws it over the picture, including fullscreen, pinch zoom, and offline playback of a saved video. A video without a watermark shows nothing.
+The watermark is set up in Kinescope for the player template, not in code. The player gets it from the video metadata (`sdk.watermark`) and draws it over the picture, including fullscreen, pinch zoom, and offline playback of a saved video. A video without a watermark shows nothing.
 
 | Field | Meaning | Default |
 | --- | --- | --- |

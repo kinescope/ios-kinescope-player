@@ -13,7 +13,7 @@ enum KinescopeDemoConfig {
         static let folderId = "kinescope.demo.folderId"
     }
 
-    /// Dashboard token, `Authorization: Bearer`. Needed for the catalog (Playlist, Shorts, download list)
+    /// Kinescope API token, `Authorization: Bearer`. Needed for the catalog (Playlist, Shorts, download list)
     /// and player templates. Playback of a public video does not need it.
     static var apiKey: String? {
         get { stored(Key.apiKey) ?? environment("KINESCOPE_API_KEY") }

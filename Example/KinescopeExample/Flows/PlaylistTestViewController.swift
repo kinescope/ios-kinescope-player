@@ -134,7 +134,7 @@ final class PlaylistTestViewController: UIViewController {
     }
 
     private func loadVideos() {
-        KinescopeDashboard.videos(projectId: KinescopeDemoConfig.projectId,
+        KinescopeApiHelper.videos(projectId: KinescopeDemoConfig.projectId,
                                   folderId: KinescopeDemoConfig.folderId) { [weak self] result in
             guard let self else { return }
             switch result {

@@ -121,7 +121,7 @@ public final class KinescopeShortsViewController: UIViewController, KinescopeVid
 
     public override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .portrait }
 
-    /// Vertical feed. `projectId` and `folderId` match `KinescopeDashboard.videos`: nil is no filter.
+    /// Vertical feed. `projectId` and `folderId` match `KinescopeApiHelper.videos`: nil is no filter.
     public init(projectId: String? = nil, folderId: String? = nil, perPage: Int = 100) {
         self.projectId = projectId
         self.folderId = folderId
@@ -182,7 +182,7 @@ public final class KinescopeShortsViewController: UIViewController, KinescopeVid
                                                name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(appDidBecomeActive),
                                                name: UIApplication.didBecomeActiveNotification, object: nil)
-        KinescopeDashboard.videos(perPage: perPage,
+        KinescopeApiHelper.videos(perPage: perPage,
                                   projectId: projectId,
                                   folderId: folderId) { [weak self] result in
             guard let self, case .success(let videos) = result else { return }

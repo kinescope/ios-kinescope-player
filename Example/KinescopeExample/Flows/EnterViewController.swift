@@ -358,7 +358,7 @@ private extension EnterViewController {
         guard KinescopeDemoConfig.hasAPIKey else {
             return
         }
-        KinescopeDashboard.videos(perPage: 100,
+        KinescopeApiHelper.videos(perPage: 100,
                                   projectId: KinescopeDemoConfig.projectId,
                                   folderId: KinescopeDemoConfig.folderId) { _ in }
     }

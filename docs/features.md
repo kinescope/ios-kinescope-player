@@ -10,12 +10,12 @@
 | Picture in Picture | `KinescopePlayerOption.pip` and `AVPictureInPictureController` |
 | Fullscreen | Button, rotation (`setFullscreenOnRotate`), or code (`enterFullscreen`, `exitFullscreen`). The surface switches with no frame animation |
 | Gestures | Double tap on a half seeks 10 seconds, taps add up; single tap shows the controls |
-| Dashboard | `KinescopeDashboard.videos` — `GET /v1/videos` |
+| Kinescope API | `KinescopeApiHelper.videos` — `GET /v1/videos` |
 | Player templates | Example Custom Player saves the settings JSON (`autoplay`, `preload`, `quality`, `color`, …) |
 | Shorts | `KinescopeShortsViewController` in the `KinescopeShorts` library. Look set by `KinescopeShortsUIConfig`. Poster until playback, or the prepared frame when that player is already on the page. Neighbours buffer after the page stops |
 | Offline | `Kinescope.shared.videoDownloader`, one HLS rendition, FairPlay persistent key, saved metadata, poster and watermark. The quality menu shows the saved rendition. Subtitles stay online |
 | Analytics | `KinescopeAnalyticsDelegate`, viewer id (`externalId`), `doNotTrack` |
-| Watermark | From the dashboard (`sdk.watermark`): `random` or `stripes`, scale, blinking, colour |
+| Watermark | From Kinescope API (`sdk.watermark`): `random` or `stripes`, scale, blinking, colour |
 | Playback | `autopause`, background playback, subtitles from code |
 | Demo | `Example/` — playlist, subtitles, chapters, DRM, custom player, live, shorts, saved videos |
 

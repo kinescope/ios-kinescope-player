@@ -128,7 +128,7 @@ final class DownloadedListViewController: UIViewController {
     }
 
     private func fillMetadata() {
-        KinescopeDashboard.videos { [weak self] result in
+        KinescopeApiHelper.videos { [weak self] result in
             guard let self, case .success(let videos) = result else { return }
             for index in self.items.indices {
                 guard let match = videos.first(where: { $0.id == self.items[index].id }) else { continue }
@@ -264,6 +264,7 @@ final class AddDownloadViewController: UIViewController {
 
     private var videos: [KinescopeLibraryVideo] = []
     private var progress: [String: Double] = [:]
+    private let posterCache = NSCache<NSURL, UIImage>()
     private let tableView = UITableView(frame: .zero, style: .plain)
     private let idField = UITextField()
     private let downloadButton = UIButton(type: .system)
@@ -282,7 +283,7 @@ final class AddDownloadViewController: UIViewController {
         navigationController?.setNavigationBarHidden(true, animated: false)
         installChrome()
         Kinescope.shared.videoDownloader.add(delegate: self)
-        KinescopeDashboard.videos { [weak self] result in
+        KinescopeApiHelper.videos { [weak self] result in
             guard let self else { return }
             if case .success(let videos) = result {
                 self.videos = videos
@@ -493,7 +494,7 @@ extension AddDownloadViewController: UITableViewDataSource {
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: DownloadCatalogCell.reuseID, for: indexPath) as! DownloadCatalogCell
         let video = videos[indexPath.row]
-        cell.apply(title: video.title, progress: progress[video.id])
+        cell.apply(title: video.title, posterURL: video.posterURL, progress: progress[video.id], poster: posterCache)
         cell.onDownload = { [weak self] in
             Kinescope.shared.inspector.video(id: video.id, onSuccess: { video in
                 self?.promptQuality(for: video)
@@ -661,6 +662,8 @@ private final class SavedVideoCell: UITableViewCell {
 private final class DownloadCatalogCell: UITableViewCell {
     static let reuseID = "DownloadCatalogCell"
     var onDownload: (() -> Void)?
+    private let posterView = UIImageView()
+    private var posterTask: URLSessionDataTask?
     private let titleLabel = UILabel()
     private let bar = UIProgressView(progressViewStyle: .bar)
     private let progressLabel = UILabel()
@@ -684,13 +687,20 @@ private final class DownloadCatalogCell: UITableViewCell {
         let texts = UIStackView(arrangedSubviews: [titleLabel, bar, progressLabel])
         texts.axis = .vertical
         texts.spacing = 4
-        let row = UIStackView(arrangedSubviews: [texts, button])
+        posterView.contentMode = .scaleAspectFill
+        posterView.clipsToBounds = true
+        posterView.layer.cornerRadius = 4
+        posterView.backgroundColor = UIColor.white.withAlphaComponent(31.0 / 255.0)
+        let row = UIStackView(arrangedSubviews: [posterView, texts, button])
         row.axis = .horizontal
         row.alignment = .center
         row.spacing = 12
         row.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(row)
         NSLayoutConstraint.activate([
+            // 16:9, the shape of a video poster.
+            posterView.widthAnchor.constraint(equalToConstant: 80),
+            posterView.heightAnchor.constraint(equalToConstant: 45),
             bar.heightAnchor.constraint(equalToConstant: 4),
             button.widthAnchor.constraint(equalToConstant: 88),
             row.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16),
@@ -702,8 +712,9 @@ private final class DownloadCatalogCell: UITableViewCell {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func apply(title: String, progress: Double?) {
+    func apply(title: String, posterURL: URL?, progress: Double?, poster cache: NSCache<NSURL, UIImage>) {
         titleLabel.text = title
+        loadPoster(posterURL, cache: cache)
         let active = progress != nil
         bar.isHidden = !active
         progressLabel.isHidden = !active
@@ -715,6 +726,27 @@ private final class DownloadCatalogCell: UITableViewCell {
         } else {
             button.setTitle("Скачать", for: .normal)
         }
+    }
+
+    private func loadPoster(_ url: URL?, cache: NSCache<NSURL, UIImage>) {
+        posterTask?.cancel()
+        posterView.image = nil
+        posterView.accessibilityIdentifier = url?.absoluteString
+        guard let url else { return }
+        if let image = cache.object(forKey: url as NSURL) {
+            posterView.image = image
+            return
+        }
+        posterTask = URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+            guard let data, let image = UIImage(data: data) else { return }
+            cache.setObject(image, forKey: url as NSURL)
+            DispatchQueue.main.async {
+                // The cell may have been reused for another row meanwhile.
+                guard self?.posterView.accessibilityIdentifier == url.absoluteString else { return }
+                self?.posterView.image = image
+            }
+        }
+        posterTask?.resume()
     }
 
     @objc private func tapped() { onDownload?() }
