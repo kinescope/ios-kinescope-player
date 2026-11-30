@@ -24,7 +24,7 @@ platform :ios, '15.0'
 use_frameworks!
 
 target 'YourApp' do
-  pod 'KinescopeSDK', :git => 'https://github.com/kinescope/ios-kinescope-player.git', :tag => '1.0.4'
+  pod 'KinescopeSDK', :git => 'https://github.com/kinescope/ios-kinescope-player.git', :tag => '1.0.5'
 end
 ```
 
@@ -52,7 +52,7 @@ end
 
 ## Swift Package Manager
 
-In Xcode, add the package `https://github.com/kinescope/ios-kinescope-player.git` with `Exact Version` `1.0.4`, then add one product to the app target:
+In Xcode, add the package `https://github.com/kinescope/ios-kinescope-player.git` with `Exact Version` `1.0.5`, then add one product to the app target:
 
 - `KinescopeSDK` for the player only
 - `KinescopeShorts` for the Shorts feed. The player comes with it, so do not add `KinescopeSDK` as well: the player would be linked twice
@@ -60,7 +60,7 @@ In Xcode, add the package `https://github.com/kinescope/ios-kinescope-player.git
 In `Package.swift` of your own package:
 
 ```swift
-.package(url: "https://github.com/kinescope/ios-kinescope-player.git", exact: "1.0.4"),
+.package(url: "https://github.com/kinescope/ios-kinescope-player.git", exact: "1.0.5"),
 
 // player only
 .product(name: "KinescopeSDK", package: "ios-kinescope-player"),

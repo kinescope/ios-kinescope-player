@@ -26,7 +26,7 @@ final class EmptyBufferObserver: KVOObserverFactory {
             changeHandler: { [weak self] item, value in
                 let isBufferEmpty = value.newValue ?? item.isPlaybackBufferEmpty
                 if isBufferEmpty, self?.playerBody?.wantsPlayback == true {
-                    self?.repeater?.start()
+                    _ = self?.repeater?.start()
                 }
 
                 Kinescope.shared.logger?.log(

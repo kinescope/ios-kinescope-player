@@ -29,6 +29,8 @@ player.seek(to: 30)
 player.setVolume(0)
 player.select(quality: .auto(hlsLink: hls))
 player.selectQuality(named: "720")   // 720, 720p, auto, audio
+player.availableQualities            // ["auto", "1080p", "720p", …, "audio"]
+player.selectedQuality               // "auto", "720p" or "audio"
 player.setPreload("auto")            // none, metadata, auto
 player.enterFullscreen()
 player.exitFullscreen()

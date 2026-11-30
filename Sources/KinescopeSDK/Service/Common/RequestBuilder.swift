@@ -35,7 +35,7 @@ final class RequestBuilder {
     }
 
     func add(token: String?) -> RequestBuilder {
-        guard !(token?.isEmpty ?? true) else {
+        guard let token, !token.isEmpty else {
             return self
         }
         if self.headers != nil {

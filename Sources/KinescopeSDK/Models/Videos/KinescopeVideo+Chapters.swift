@@ -43,9 +43,9 @@ func formatPlayerTime(_ seconds: TimeInterval) -> String {
 extension Array where Element == KinescopeChapterMark {
 
     func chapter(at time: TimeInterval) -> (index: Int, chapter: KinescopeChapterMark)? {
-        enumerated()
-            .last { $0.element.start <= time }
-            .map { ($0.offset, $0.element) }
+        // `lastIndex(where:)` instead of `enumerated().last`: that one needs iOS 26.
+        lastIndex { $0.start <= time }
+            .map { ($0, self[$0]) }
     }
 
 }

@@ -8,8 +8,6 @@ options:
   generateEmptyDirectories: true
   # Создание групп
   createIntermediateGroups: true
-settings:
-  DEVELOPMENT_TEAM: EFAAG9GXN4
 # The SDK comes from the repository root as a local Swift package.
 packages:
   KinescopeSDK:
@@ -21,6 +19,10 @@ targets:
         # Player and Shorts in one framework. A player-only app takes product KinescopeSDK instead.
         - package: KinescopeSDK
           product: KinescopeShorts
+          # The product is a dynamic framework: copy it into the app, or dyld stops at launch
+          # with "Library not loaded: @rpath/KinescopeShorts.framework".
+          embed: true
+          codeSign: true
       type: application
       platform: iOS
       deploymentTarget: "15.0"
@@ -44,9 +46,12 @@ targets:
           CFBundleShortVersionString: $(MARKETING_VERSION)
           CFBundleVersion: $(CURRENT_PROJECT_VERSION)
           UIBackgroundModes: ["audio"]
+      # Team and bundle id: Signing.xcconfig, overridden by Signing.local.xcconfig (not in git).
+      configFiles:
+        Debug: Signing.xcconfig
+        Release: Signing.xcconfig
       settings:
         base:
-          PRODUCT_BUNDLE_IDENTIFIER: io.kinescope.example
           MARKETING_VERSION: "0.1"
           CURRENT_PROJECT_VERSION: 0
           VERSIONING_SYSTEM: "apple-generic"

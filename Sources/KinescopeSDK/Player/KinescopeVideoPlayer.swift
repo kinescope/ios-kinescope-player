@@ -130,6 +130,8 @@ public class KinescopeVideoPlayer: KinescopePlayer, KinescopePlayerBody, Fullscr
     private var subtitlesRequest: SubtitlesRequest?
     /// Audio rendition of the HLS master (`EXT-X-MEDIA TYPE=AUDIO`), the stream for quality "Audio".
     private var audioOnlyURL: URL?
+    /// Renditions of the HLS master, for a stream without `quality_map` (live).
+    private var streamAssets: [KinescopeVideoAsset] = []
     private var audioOnlyTask: URLSessionDataTask?
     /// Quality "Audio" is on: the audio rendition plays and the poster replaces the picture.
     private(set) var isAudioOnly = false
@@ -161,6 +163,7 @@ public class KinescopeVideoPlayer: KinescopePlayer, KinescopePlayerBody, Fullscr
             isLive = Self.isBroadcast(video) && strategy.player.isReadyToPlay
             audioOnlyTask?.cancel()
             audioOnlyURL = nil
+            streamAssets = []
             isAudioOnly = false
             view?.setAudioOnly(false)
             audioGroup = nil
@@ -227,7 +230,9 @@ public class KinescopeVideoPlayer: KinescopePlayer, KinescopePlayerBody, Fullscr
 
     var availableAssets: [KinescopeVideoAsset] {
         guard config.localPlaybackURL != nil else {
-            return video?.downloadableAssets ?? []
+            let listed = video?.downloadableAssets ?? []
+            // Live comes without `quality_map`: the renditions are read from the HLS master.
+            return listed.isEmpty ? streamAssets : listed
         }
         return downloadedAsset.map { [$0] } ?? []
     }
@@ -250,8 +255,12 @@ public class KinescopeVideoPlayer: KinescopePlayer, KinescopePlayerBody, Fullscr
     }
 
     var supportsAudioOnly: Bool {
-        guard let video, !Self.isBroadcast(video) else {
+        guard let video else {
             return false
+        }
+        if Self.isBroadcast(video) {
+            // Live keeps its stream: "Audio" drops to the lowest rendition and hides the picture.
+            return !video.hlsLink.isEmpty
         }
         return config.localPlaybackURL != nil || audioOnlyURL != nil
     }
@@ -451,11 +460,11 @@ public class KinescopeVideoPlayer: KinescopePlayer, KinescopePlayerBody, Fullscr
     public func selectQuality(named name: String) {
         let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if normalized == "auto" || normalized.isEmpty {
-            didSelect(quality: "Auto")
+            didSelect(quality: L10n.Player.auto)
             return
         }
-        if normalized == "audio" || normalized == "audio_only" || normalized == "audio-only" {
-            didSelect(quality: "Audio")
+        if Self.isAudioOnlyName(normalized) {
+            didSelect(quality: L10n.Player.audio)
             return
         }
         let digits = normalized.filter(\.isNumber)
@@ -622,7 +631,7 @@ public extension KinescopeVideoPlayer {
     ///
     /// Can be called before video is ready: position will be applied when playback starts.
     /// - parameter seconds: Position from the beginning of video in seconds
-    public func seek(to seconds: TimeInterval) {
+    func seek(to seconds: TimeInterval) {
         let target = max(0, seconds)
         guard strategy.player.isReadyToPlay else {
             pendingStartTime = target
@@ -1036,14 +1045,6 @@ private extension KinescopeVideoPlayer {
         }
         revealFallback = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
-    }
-
-    /// Shows the picture as soon as playback starts. The feed uses this so a short does not sit on the poster.
-    public func revealPictureOnPlay() {
-        revealsOnPlay = true
-        if isPlaying, !hasPresentedVideo {
-            presentVideo()
-        }
     }
 
     func presentVideo() {
@@ -1541,7 +1542,7 @@ extension KinescopeVideoPlayer: KinescopePlayerViewDelegate {
         }
 
         let videoQuality: KinescopeVideoQuality
-        if let asset = video.firstQuality(by: quality) {
+        if let asset = availableAssets.first(where: { $0.name == quality }) {
             if let path = dependencies.assetDownloader.getLocation(by: video.id + asset.name) {
                 videoQuality = .downloaded(url: path)
             } else {
@@ -1556,7 +1557,8 @@ extension KinescopeVideoPlayer: KinescopePlayerViewDelegate {
 
         analytic?.send(event: .qualitychanged)
 
-        if wasAudioOnly, case .exact = videoQuality {
+        let isBroadcast = Self.isBroadcast(video)
+        if wasAudioOnly, !isBroadcast, case .exact = videoQuality {
             // An exact quality only caps the item that is playing, and that item is the audio rendition.
             // Bring the master back first; the position is kept until it is ready.
             select(quality: .auto(hlsLink: video.hlsLink))
@@ -1565,6 +1567,11 @@ extension KinescopeVideoPlayer: KinescopePlayerViewDelegate {
                 item.preferredMaximumResolution = videoQuality.preferredMaximumResolution
                 applyMaximumVideoHeight(to: item)
             }
+        } else if case .auto = videoQuality, isBroadcast, let item = strategy.player.currentItem {
+            // Live keeps its stream and DRM session: Auto only lifts the caps of a picked rendition or of "Audio".
+            item.preferredPeakBitRate = 0
+            item.preferredMaximumResolution = .zero
+            applyMaximumVideoHeight(to: item)
         } else {
             select(quality: videoQuality)
         }
@@ -1944,14 +1951,22 @@ extension KinescopeVideoPlayer {
     }
 
     /// Quality "Audio": the stream switches to its audio rendition, so no video is downloaded.
-    /// A downloaded file keeps playing and only hides the picture.
+    /// A downloaded file keeps playing and only hides the picture. Live keeps its stream, drops to the
+    /// lowest rendition and hides the picture.
     func selectAudioOnly() {
         currentQuality = L10n.Player.audio
         isAudioOnly = true
         view?.setAudioOnly(true)
         view?.controlPanel?.set(settingsBadgeFor: 0)
         analytic?.send(event: .qualitychanged)
-        if config.localPlaybackURL == nil, let audioOnlyURL {
+        if Self.isBroadcast(video) {
+            // Switching a broadcast to another stream would break it and its DRM session.
+            // Keep the stream and ask for its lowest rendition; the poster hides the picture.
+            if let item = strategy.player.currentItem {
+                item.preferredPeakBitRate = 1
+                item.preferredMaximumResolution = CGSize(width: 1, height: 1)
+            }
+        } else if config.localPlaybackURL == nil, let audioOnlyURL {
             select(quality: .auto(hlsLink: audioOnlyURL.absoluteString))
         }
         Kinescope.shared.logger?.log(message: "Select quality: audio only", level: KinescopeLoggerLevel.player)
@@ -1960,10 +1975,11 @@ extension KinescopeVideoPlayer {
 
     /// Reads the HLS master once per video and keeps the default audio rendition.
     func resolveAudioOnlyURL(for video: KinescopeVideo) {
-        guard config.localPlaybackURL == nil, !Self.isBroadcast(video),
-              let master = URL(string: video.hlsLink) else {
+        guard config.localPlaybackURL == nil, let master = URL(string: video.hlsLink) else {
             return
         }
+        let isBroadcast = Self.isBroadcast(video)
+        let needsRenditions = (video.qualityMap ?? []).isEmpty
         var request = URLRequest(url: master)
         if let userAgent = Kinescope.shared.config?.userAgent {
             request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
@@ -1971,17 +1987,44 @@ extension KinescopeVideoPlayer {
         let videoId = video.id
         audioOnlyTask?.cancel()
         audioOnlyTask = URLSession.shared.dataTask(with: request) { [weak self] data, _, _ in
-            let url = data.flatMap {
-                KinescopeVideoPlayer.audioRenditionURL(in: String(decoding: $0, as: UTF8.self), master: master)
-            }
+            let playlist = data.map { String(decoding: $0, as: UTF8.self) } ?? ""
+            // Live "Audio" keeps its stream (lowest rendition), so it needs no audio rendition URL.
+            let url = isBroadcast ? nil : KinescopeVideoPlayer.audioRenditionURL(in: playlist, master: master)
+            let renditions = needsRenditions ? KinescopeVideoPlayer.streamRenditions(in: playlist) : []
             DispatchQueue.main.async {
                 guard let self, self.video?.id == videoId else {
                     return
                 }
                 self.audioOnlyURL = url
+                self.streamAssets = renditions
             }
         }
         audioOnlyTask?.resume()
+    }
+
+    /// Video renditions of the HLS master by `RESOLUTION`, named by the shorter side (`852x480` → `480p`),
+    /// highest first. Used when the metadata has no `quality_map`, as for live.
+    static func streamRenditions(in playlist: String) -> [KinescopeVideoAsset] {
+        var seen = Set<Int>()
+        var renditions: [KinescopeVideoAsset] = []
+        for line in playlist.components(separatedBy: .newlines) where line.hasPrefix("#EXT-X-STREAM-INF:") {
+            guard let range = line.range(of: "RESOLUTION="),
+                  let token = line[range.upperBound...].split(separator: ",").first else {
+                continue
+            }
+            let sides = token.split(separator: "x").compactMap {
+                Int($0.trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+            guard sides.count == 2 else {
+                continue
+            }
+            let side = min(sides[0], sides[1])
+            guard side > 0, seen.insert(side).inserted else {
+                continue
+            }
+            renditions.append(KinescopeVideoAsset(label: "\(side)p", name: "\(side)p", height: side))
+        }
+        return renditions.sorted { $0.height > $1.height }
     }
 
     /// `URI` of the `DEFAULT=YES` audio rendition, or of the first one, resolved against the master URL.
@@ -2036,6 +2079,26 @@ enum SubtitlesRequest {
 }
 
 public extension KinescopeVideoPlayer {
+
+    /// Qualities that `selectQuality(named:)` takes for this video: `auto`, the renditions (`1080p`, `720p`…),
+    /// and `audio` when the stream has an audio rendition. Filled once the video loads. A stream without
+    /// `quality_map` (live) adds its renditions from the HLS master a moment later.
+    var availableQualities: [String] {
+        var qualities = showsAutoQuality ? ["auto"] : []
+        qualities += availableAssets.map(\.name)
+        if supportsAudioOnly {
+            qualities.append("audio")
+        }
+        return qualities
+    }
+
+    /// The quality in use, in the terms of `availableQualities`: `auto`, a rendition name, or `audio`.
+    var selectedQuality: String {
+        if isAudioOnly {
+            return "audio"
+        }
+        return isAutomaticQuality ? "auto" : currentQuality
+    }
 
     /// Subtitle track titles of the loaded video, as the settings menu shows them.
     /// Empty until the video loads.
@@ -2105,4 +2168,17 @@ private enum PlaybackStallError: LocalizedError {
     var errorDescription: String? {
         L10n.Player.playbackStalled
     }
+}
+
+// Public, so it is declared outside the private extension above (Shorts calls it from its own module).
+public extension KinescopeVideoPlayer {
+
+    /// Shows the picture as soon as playback starts. The feed uses this so a short does not sit on the poster.
+    func revealPictureOnPlay() {
+        revealsOnPlay = true
+        if isPlaying, !hasPresentedVideo {
+            presentVideo()
+        }
+    }
+
 }

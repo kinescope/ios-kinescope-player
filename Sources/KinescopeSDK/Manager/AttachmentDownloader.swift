@@ -18,7 +18,8 @@ class AttachmentDownloader: KinescopeAttachmentDownloadable {
     // MARK: - Properties
 
     private var fileService: FileService
-    private var delegates: [KinescopeAttachmentDownloadableDelegate] = []
+    /// Weak: a screen that subscribes must not be kept alive by the shared downloader.
+    private var delegates = WeakDelegateList<KinescopeAttachmentDownloadableDelegate>()
     private var fileNamesStorage: KinescopeFileNamesStorage
 
     // MARK: - Initialisation
@@ -116,13 +117,11 @@ class AttachmentDownloader: KinescopeAttachmentDownloadable {
     }
 
     func add(delegate: KinescopeAttachmentDownloadableDelegate) {
-        delegates.append(delegate)
+        delegates.add(delegate)
     }
 
     func remove(delegate: KinescopeAttachmentDownloadableDelegate) {
-        if let index = delegates.firstIndex(where: { delegate === $0 }) {
-            delegates.remove(at: index)
-        }
+        delegates.remove(delegate)
     }
 
     func restore() {
@@ -137,7 +136,7 @@ extension AttachmentDownloader: FileServiceDelegate {
 
     func downloadProgress(fileId: String, progress: Double) {
         Kinescope.shared.logger?.log(message: "Attachment \(fileId) download progress: \(progress)", level: KinescopeLoggerLevel.network)
-        delegates.forEach {
+        delegates.all.forEach {
             $0.attachmentDownloadProgress(attachmentId: fileId, progress: progress)
         }
     }
@@ -145,7 +144,7 @@ extension AttachmentDownloader: FileServiceDelegate {
     func downloadError(fileId: String, error: KinescopeDownloadError) {
         Kinescope.shared.logger?.log(message: "Attachment \(fileId) download failed with \(error)", level: KinescopeLoggerLevel.network)
         fileNamesStorage.deleteFileName(by: fileId)
-        delegates.forEach {
+        delegates.all.forEach {
             $0.attachmentDownloadError(attachmentId: fileId, error: error)
         }
     }
@@ -162,7 +161,7 @@ extension AttachmentDownloader: FileServiceDelegate {
             fileNamesStorage.deleteFileName(by: fileId)
             Kinescope.shared.logger?.log(message: "Attachment \(fileId) saving failed with \(error)", level: KinescopeLoggerLevel.network)
         }
-        delegates.forEach {
+        delegates.all.forEach {
             $0.attachmentDownloadComplete(attachmentId: fileId, url: savedFileUrl)
         }
     }

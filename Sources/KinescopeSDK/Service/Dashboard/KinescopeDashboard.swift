@@ -29,7 +29,9 @@ public enum KinescopeDashboard {
                               completion: @escaping (Result<[KinescopeLibraryVideo], Error>) -> Void) {
         let project = Self.filter(projectId)
         let folder = Self.filter(folderId)
-        let key = "\(page)x\(perPage)|\(project ?? "")|\(folder ?? "")"
+        // The token is part of the key: another token sees another library.
+        let token = Kinescope.shared.config?.apiKey ?? ""
+        let key = "\(token.hashValue)|\(page)x\(perPage)|\(project ?? "")|\(folder ?? "")"
         if let cached = cachedPages[key] {
             DispatchQueue.main.async {
                 completion(.success(cached))

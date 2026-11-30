@@ -2,7 +2,8 @@ import Foundation
 
 class VideoDownloader: KinescopeVideoDownloadable {
 
-    private var delegates: [KinescopeVideoDownloadableDelegate] = []
+    /// Weak: a screen that subscribes must not be kept alive by the shared downloader.
+    private var delegates = WeakDelegateList<KinescopeVideoDownloadableDelegate>()
 
     private let videoPathsStorage: KinescopeVideoPathsStorage
     private var assetService: AssetService
@@ -98,13 +99,11 @@ class VideoDownloader: KinescopeVideoDownloadable {
     }
 
     func add(delegate: KinescopeVideoDownloadableDelegate) {
-        delegates.append(delegate)
+        delegates.add(delegate)
     }
 
     func remove(delegate: KinescopeVideoDownloadableDelegate) {
-        if let index = delegates.firstIndex(where: { delegate === $0 }) {
-            delegates.remove(at: index)
-        }
+        delegates.remove(delegate)
     }
 
     func restore() {
@@ -117,14 +116,14 @@ extension VideoDownloader: AssetServiceDelegate {
 
     func downloadProgress(assetId: String, progress: Double) {
         Kinescope.shared.logger?.log(message: "Video \(assetId) download progress: \(progress)", level: KinescopeLoggerLevel.network)
-        delegates.forEach {
+        delegates.all.forEach {
             $0.videoDownloadProgress(videoId: assetId, progress: progress)
         }
     }
 
     func downloadError(assetId: String, error: KinescopeDownloadError) {
         Kinescope.shared.logger?.log(message: "Video \(assetId) download failed with \(error)", level: KinescopeLoggerLevel.network)
-        delegates.forEach {
+        delegates.all.forEach {
             $0.videoDownloadError(videoId: assetId, error: error)
         }
     }
@@ -137,9 +136,36 @@ extension VideoDownloader: AssetServiceDelegate {
         } else {
             videoPathsStorage.saveVideo(relativeUrl: path, id: assetId)
         }
-        delegates.forEach {
+        delegates.all.forEach {
             $0.videoDownloadComplete(videoId: assetId)
         }
+    }
+
+}
+
+/// Delegates held weakly, so a subscriber's `deinit` never runs inside the downloader.
+/// Kept in this file for the same reason as `OfflineVideoStore` below.
+struct WeakDelegateList<Delegate> {
+
+    private struct Box {
+        weak var object: AnyObject?
+    }
+
+    private var boxes: [Box] = []
+
+    var all: [Delegate] {
+        boxes.compactMap { $0.object as? Delegate }
+    }
+
+    mutating func add(_ delegate: Delegate) {
+        let object = delegate as AnyObject
+        boxes.removeAll { $0.object == nil || $0.object === object }
+        boxes.append(Box(object: object))
+    }
+
+    mutating func remove(_ delegate: Delegate) {
+        let object = delegate as AnyObject
+        boxes.removeAll { $0.object == nil || $0.object === object }
     }
 
 }
