@@ -102,3 +102,12 @@ extension KinescopeVideo {
         try container.encodeIfPresent(drm, forKey: .drm)
     }
 }
+
+public extension KinescopeVideo {
+
+    /// `true` for a live broadcast, also while it waits to start: `type == "live"` or a `live` object.
+    /// A running broadcast can come with `type: "vod"`, so `live` is what counts.
+    var isLive: Bool {
+        type == .live || live != nil
+    }
+}

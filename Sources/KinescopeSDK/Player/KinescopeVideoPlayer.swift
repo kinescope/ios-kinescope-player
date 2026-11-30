@@ -274,7 +274,7 @@ public class KinescopeVideoPlayer: KinescopePlayer, KinescopePlayerBody, Fullscr
     }
 
     private static func isBroadcast(_ video: KinescopeVideo?) -> Bool {
-        video?.type == .live || video?.live != nil
+        video?.isLive ?? false
     }
 
     // MARK: - Lifecycle
@@ -1154,7 +1154,7 @@ private extension KinescopeVideoPlayer {
             duration: duration,
             elapsed: currentTime,
             rate: isPlaying ? playbackRate : 0,
-            isLive: video?.type == .live
+            isLive: Self.isBroadcast(video)
         ))
     }
 
@@ -1888,7 +1888,7 @@ extension KinescopeVideoPlayer {
         }()
         view?.chapters = chapters
         view?.chaptersDuration = duration
-        view?.controlPanel?.set(chapters: video?.type == .live ? [] : chapters, duration: duration)
+        view?.controlPanel?.set(chapters: Self.isBroadcast(video) ? [] : chapters, duration: duration)
     }
 
     var selectedAudioTrackIndex: Int? {

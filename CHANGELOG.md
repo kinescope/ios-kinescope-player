@@ -1,3 +1,21 @@
+## Unreleased
+
+### Added
+
+- `KinescopeVideo.isLive`: `type == "live"` or a `live` object, the check the player uses
+
+### Fixed
+
+- Live detected by `live` in the metadata, not only by `type == "live"`, in two more places. A running broadcast can come with `type: "vod"`:
+  - Lock Screen and Control Center (`isNowPlayingEnabled`) showed it as a regular video, with duration, ±10 seconds and scrubbing
+  - chapters of a live video showed on the seek bar
+- In the Simulator a protected video no longer fails silently: the log says FairPlay needs a physical device
+
+### Docs
+
+- `docs/live.md`: how live is detected, Now Playing for live, protected live (FairPlay for `commercial`, `free` not checked yet), the Simulator
+- `KinescopeConfig(userAgent:)`: a value like Safari 18 on macOS makes the server switch `free` protection to `commercial`
+
 ## 1.0.4
 
 ### Added

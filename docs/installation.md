@@ -82,7 +82,7 @@ Kinescope.shared.setConfig(KinescopeConfig(apiKey: "<dashboard token>"))
 
 A public video plays without an API key. The key is required for `KinescopeDashboard.videos` and for creating player templates.
 
-`KinescopeConfig` also takes `endpoint` (host for `{videoId}.json`, `baseUrl` in the web embed), `referer` (for dashboard domain restrictions), and `userAgent` (`User-Agent` for metadata, stream, and subtitle requests).
+`KinescopeConfig` also takes `endpoint` (host for `{videoId}.json`, `baseUrl` in the web embed), `referer` (for dashboard domain restrictions), and `userAgent` (`User-Agent` for metadata, stream, and subtitle requests). Keep the app's own name in `userAgent`: the server picks the DRM by it, and a value that looks like Safari 18 on macOS turns `free` protection into `commercial`.
 
 ## Logger
 

@@ -15,7 +15,8 @@ public struct KinescopeConfig {
     /// Dashboard token for `api.kinescope.io`. Playback of a public video does not need it.
     public let apiKey: String?
     /// `User-Agent` for video metadata, the stream, and subtitles, like `userAgent` in the web player embed.
-    /// `nil` keeps the system value.
+    /// `nil` keeps the system value. The server picks the DRM by it: a value that looks like Safari 18
+    /// on macOS turns `free` protection into `commercial` (FairPlay). Keep the app's own name in it.
     public let userAgent: String?
 
     /// - parameter endpoint: Root endpoint of kinescope video service
