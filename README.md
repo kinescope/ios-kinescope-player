@@ -2,6 +2,17 @@
 
 iOS SDK for [Kinescope](https://kinescope.io/) video: player, vertical Shorts feed, and offline downloads with DRM (FairPlay) in one Swift package.
 
+## What is inside
+
+- **Player:** VOD and live, FairPlay DRM, quality choice with Audio only, speed, subtitles with search, chapters, server watermark, poster and colours, fullscreen on rotate, Picture-in-Picture, Now Playing, keyboard shortcuts
+- **Live:** live indicator with return to the edge, quality from the stream, protected live, the awaiting cover before the start
+- **Offline:** HLS downloads with persistent FairPlay keys, a chosen quality, playback without a network
+- **Shorts:** vertical swipe feed from a project or folder, with its own look config
+- **Kinescope API (`KinescopeDashboard`):** video list and the player templates REST API
+- **Analytics:** Kinescope events, your own delegate, `doNotTrack`
+
+## Installation
+
 ```swift
 .package(url: "https://github.com/kinescope/ios-kinescope-player.git", exact: "1.0.5")
 ```
@@ -12,15 +23,6 @@ iOS SDK for [Kinescope](https://kinescope.io/) video: player, vertical Shorts fe
 | `KinescopeShorts` | Everything in `KinescopeSDK` plus the vertical Shorts feed | `import KinescopeSDK` and `import KinescopeShorts` |
 
 Add one of them to the app target, not both. Deployment target is iOS 15. There is no tvOS target. See [docs/installation.md](docs/installation.md).
-
-What is inside:
-
-- **Player:** VOD and live, FairPlay DRM, quality choice with Audio only, speed, subtitles with search, chapters, server watermark, poster and colours, fullscreen on rotate, Picture-in-Picture, Now Playing, keyboard shortcuts
-- **Live:** live indicator with return to the edge, quality from the stream, protected live, the awaiting cover before the start
-- **Offline:** HLS downloads with persistent FairPlay keys, a chosen quality, playback without a network
-- **Shorts:** vertical swipe feed from a project or folder, with its own look config
-- **Dashboard API:** video list and player templates
-- **Analytics:** Kinescope events, your own delegate, `doNotTrack`
 
 CocoaPods (`:git` and `:tag`) ships the player only; Shorts are Swift Package Manager only. CocoaPods Trunk stops accepting new versions on 2 December 2026, so `pod 'KinescopeSDK', '~> 1.0'` does not get later releases. Details, including the `post_install` block for iOS 15, are in [docs/installation.md](docs/installation.md).
 
@@ -56,7 +58,7 @@ CocoaPods (`:git` and `:tag`) ships the player only; Shorts are Swift Package Ma
 
 | Topic | File |
 |-------|------|
-| Video list and player templates | [docs/dashboard-api.md](docs/dashboard-api.md) |
+| Player templates REST API | [docs/dashboard-api.md](docs/dashboard-api.md) |
 
 ### Offline
 

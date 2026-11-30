@@ -1,48 +1,7 @@
 ## 1.0.5
 
-### Added
-
-- `KinescopePlayerView.showDefaultPoster()`: the default poster in a view that has no player yet
-- `KinescopeVideo.isLive`: `type == "live"` or a `live` object, the check the player uses
-- Quality choice for live: a broadcast comes without `quality_map`, so the renditions are read from the HLS master (`1080p`, `720p`, `480p`, `360p`). Picking one caps the stream that is playing; Auto lifts the cap. The stream and its DRM session are not restarted
-- Quality "Audio" for live: the broadcast keeps its stream and DRM session, drops to the lowest rendition, and the poster replaces the picture
-- `KinescopeVideoPlayer.availableQualities` and `selectedQuality`: the qualities `selectQuality(named:)` takes and the one in use
-
-### Changed
-
-- Live indicator: the dot is steady red on the live edge (it blinked before) and grey behind it. While the timeline is dragged behind the live edge it blinks red
-
-### Fixed
-
-- Compiler warnings: `revealPictureOnPlay()` declared in a public extension, `enumerated().last` (iOS 26 only, an error in Swift 6 mode) replaced, `RequestBuilder.add(token:)` no longer puts `Optional(...)` into the header, dead code in `Transport`
-- A second `setConfig` (a new token) no longer replaces the downloaders: their background sessions, in-flight downloads and subscribers stay. Before, the app could hang, and a subscribed screen was released inside the setter (exclusive access crash)
-- Download delegates are held weakly, so a screen that subscribed is no longer kept alive by the downloader
-- `KinescopeDashboard.videos` caches per token: after `setConfig` with another API key the old list is no longer returned
-- Live detected by `live` in the metadata, not only by `type == "live"`, in two more places. A running broadcast can come with `type: "vod"`:
-  - Lock Screen and Control Center (`isNowPlayingEnabled`) showed it as a regular video, with duration, ±10 seconds and scrubbing
-  - chapters of a live video showed on the seek bar
-- In the Simulator a protected video no longer fails silently: the log says FairPlay needs a physical device
-
-### Example
-
-- No API key in the code. Tap **Enter** on the API token card and paste the key; it stays on the device. `KINESCOPE_API_KEY` in the scheme works too; `KINESCOPE_PROJECT_ID` and `KINESCOPE_FOLDER_ID` there narrow the catalog
-- The home screen is a grouped list in the style of the Android demo: the API token card, sections Playback (Playlist, Shorts, Live), Player features (Subtitles, Chapters, Custom Player) and Protected content (DRM, Saved videos), rows with a subtitle and an API badge, the SDK version at the bottom. Playlist and Shorts ask for a key when tapped without one
-- Signing: team and bundle id in `Example/Signing.xcconfig`; your own values go into `Example/Signing.local.xcconfig` (not in git) and survive `make project`
-- `project.yml` embeds `KinescopeShorts.framework` (`embed: true`), so a regenerated project launches without "Library not loaded"
-- Playlist opens on the first video
-- Live shows the default poster, without controls, until a stream is entered
-- Entering a key no longer hangs the app (see the `setConfig` fix above)
-
-### Docs
-
-- README opens with what the library contains (one line, the SPM line, products, a short feature list), then the docs tables
-- `docs/live.md`: how live is detected, the live indicator, live qualities and Audio, Now Playing for live, protected live (FairPlay for `commercial`, `free` not checked yet), the Simulator
-- `docs/settings-menu.md`: the Quality section for VOD, live and saved videos, with Audio
-- `docs/player-options.md`: `availableQualities` and `selectedQuality`
-- `docs/customization.md`: `showDefaultPoster()`
-- `docs/demo-app.md`: the API key, the new home screen and its sections
-- `docs/dashboard-api.md`: the cache is kept per token
-- `KinescopeConfig(userAgent:)`: a value like Safari 18 on macOS makes the server switch `free` protection to `commercial`
+- Live broadcasts with DRM: improved playback of protected live streams
+- Example app: reworked
 
 ## 1.0.4
 
