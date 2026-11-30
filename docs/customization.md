@@ -12,7 +12,7 @@ That sets the timeline active color and the overlay play background. The default
 
 ## Watermark
 
-The watermark is set up in the Kinescope dashboard for the player template, not in code. The player gets it from the video metadata (`sdk.watermark`) and draws it over the picture, including fullscreen, pinch zoom, and offline playback of a saved video. A video without a watermark shows nothing.
+The watermark is set up in Kinescope for the player template, not in code. The player gets it from the video metadata (`sdk.watermark`) and draws it over the picture, including fullscreen, pinch zoom, and offline playback of a saved video. A video without a watermark shows nothing.
 
 | Field | Meaning | Default |
 | --- | --- | --- |
@@ -109,7 +109,7 @@ playerView.setLayout(with: .builder()
 | `setDefaultPoster(_:)` | when the video has no poster, or it fails to load | built-in `defaultPoster` |
 | `setLiveAwaitingCover(_:)` | while a live broadcast has not started | built-in `liveAwaitingCover` |
 
-`setShowsDefaultPoster(false)` wins over `setDefaultPoster(_:)`. The Shorts stub is set with `KinescopeShortsUIConfig.preloadImage`. Shorts draw their own poster over the player. It stays up until `.playing`, because a layer that was just attached is black for a moment. A neighbour that is already paused on that same cell, with a frame, drops the poster as the page is taken over.
+`setShowsDefaultPoster(false)` wins over `setDefaultPoster(_:)`. A view with no player yet (say, before the user picks a stream) shows that poster after `playerView.showDefaultPoster()`; the next `attach(view:)` replaces it. The Shorts stub is set with `KinescopeShortsUIConfig.preloadImage`. Shorts draw their own poster over the player. It stays up until `.playing`, because a layer that was just attached is black for a moment. A neighbour that is already paused on that same cell, with a frame, drops the poster as the page is taken over.
 
 ## Shorts
 

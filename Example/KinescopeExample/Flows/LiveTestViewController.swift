@@ -45,6 +45,7 @@ final class LiveTestViewController: UIViewController, UITextFieldDelegate {
     private func install() {
         playerView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(playerView)
+        showStub()
 
         idField.placeholder = "Ссылка или id"
         idField.borderStyle = .roundedRect
@@ -105,10 +106,24 @@ final class LiveTestViewController: UIViewController, UITextFieldDelegate {
 
     private func play(_ liveId: String) {
         releasePlayer()
+        // The stub has no controls; the stream gets the full chrome.
+        playerView.setLayout(with: .default)
         let player = KinescopeVideoPlayer(config: .init(videoId: liveId))
         player.attach(view: playerView)
         player.play()
         self.player = player
+    }
+
+    /// Until a stream is picked: the poster only, nothing to tap and no spinner.
+    private func showStub() {
+        let stub = KinescopePlayerViewConfiguration.builder()
+            .setOverlay(nil)
+            .setControlPanel(nil)
+            .setShadowOverlay(nil)
+            .setPictureInPicture(false)
+            .build()
+        playerView.setLayout(with: stub)
+        playerView.showDefaultPoster()
     }
 
     private func releasePlayer() {

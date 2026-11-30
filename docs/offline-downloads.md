@@ -4,7 +4,7 @@ Downloads go through `Kinescope.shared.videoDownloader` (`KinescopeVideoDownload
 
 FairPlay is the DRM used for offline playback on iOS. A clear video downloads with no license round trip. A commercial-DRM video also stores a persistent content key, and later playback uses that file instead of the license server.
 
-The example keeps download out of the player chrome. Saved videos is a dark list with an empty state and an add button. Add opens a video id field, the dashboard catalog, and a quality sheet.
+The example keeps download out of the player chrome. Saved videos is a dark list with an empty state and an add button. Add opens a video id field, the Kinescope API catalog, and a quality sheet.
 
 ## Basic flow
 
@@ -88,7 +88,7 @@ See [Local playback](local-playback.md).
 
 ## Download a Short
 
-`KinescopeShortsViewController` does not download. Take the video `id` from the same dashboard list the feed uses (`KinescopeDashboard.videos` with that `projectId` and `folderId`) and run the basic flow. Playback of the saved file is a normal player with `localPlaybackURL`.
+`KinescopeShortsViewController` does not download. Take the video `id` from the same Kinescope API list the feed uses (`KinescopeApiHelper.videos` with that `projectId` and `folderId`) and run the basic flow. Playback of the saved file is a normal player with `localPlaybackURL`.
 
 ```swift
 func downloadShort(id: String) {

@@ -1,27 +1,29 @@
 # Kinescope iOS Swift player SDK
 
-iOS SDK for [Kinescope](https://kinescope.io/) video. One Swift package, two libraries:
+iOS SDK for [Kinescope](https://kinescope.io/) video: player, vertical Shorts feed, and offline downloads with DRM (FairPlay) in one Swift package.
+
+## Key features
+
+- **Player:** VOD and live, FairPlay DRM, quality choice with Audio only, speed, subtitles with search, chapters, server watermark, poster and colours, fullscreen on rotate, Picture-in-Picture, Now Playing, keyboard shortcuts
+- **Live:** live indicator with return to the edge, quality from the stream, protected live, the awaiting cover before the start
+- **Offline:** HLS downloads with persistent FairPlay keys, a chosen quality, playback without a network
+- **Shorts:** vertical swipe feed from a project or folder, with its own look config
+- **Analytics:** Kinescope events, your own delegate, `doNotTrack`
+
+## Installation
+
+```swift
+.package(url: "https://github.com/kinescope/ios-kinescope-player.git", exact: "1.0.5")
+```
 
 | Product | What is inside | Import |
 | --- | --- | --- |
-| `KinescopeSDK` | Player, offline HLS downloads with FairPlay, dashboard catalog | `import KinescopeSDK` |
+| `KinescopeSDK` | Player, live, offline downloads with FairPlay, Kinescope API | `import KinescopeSDK` |
 | `KinescopeShorts` | Everything in `KinescopeSDK` plus the vertical Shorts feed | `import KinescopeSDK` and `import KinescopeShorts` |
 
-Add one of them to the app target, not both. Deployment target is iOS 15.
+Add one of them to the app target, not both. Deployment target is iOS 15. There is no tvOS target. See [docs/installation.md](docs/installation.md).
 
-In Xcode, add the package `https://github.com/kinescope/ios-kinescope-player.git` with `Exact Version` `1.0.4` and pick the product. See [docs/installation.md](docs/installation.md).
-
-CocoaPods (`:git` and `:tag`) ships the player only, Shorts are Swift Package Manager only:
-
-```ruby
-pod 'KinescopeSDK', :git => 'https://github.com/kinescope/ios-kinescope-player.git', :tag => '1.0.4'
-```
-
-With CocoaPods, add a `post_install` block that sets `IPHONEOS_DEPLOYMENT_TARGET` to `15.0` for all pods (see [docs/installation.md](docs/installation.md)). Otherwise current Xcode rejects the `M3U8Kit` and `SwiftProtobuf` targets.
-
-CocoaPods Trunk stops accepting new versions on 2 December 2026. The short form `pod 'KinescopeSDK', '~> 1.0'` does not get later releases. See [docs/installation.md](docs/installation.md).
-
-There is no tvOS target.
+CocoaPods (`:git` and `:tag`) ships the player only; Shorts are Swift Package Manager only. CocoaPods Trunk stops accepting new versions on 2 December 2026, so `pod 'KinescopeSDK', '~> 1.0'` does not get later releases. Details, including the `post_install` block for iOS 15, are in [docs/installation.md](docs/installation.md).
 
 ---
 
@@ -51,11 +53,11 @@ There is no tvOS target.
 | Subtitles and captions search | [docs/subtitles-and-settings.md](docs/subtitles-and-settings.md) |
 | Analytics | [docs/analytics.md](docs/analytics.md) |
 
-### Dashboard API
+### Kinescope API
 
 | Topic | File |
 |-------|------|
-| Video list and player templates | [docs/dashboard-api.md](docs/dashboard-api.md) |
+| Player templates REST API | [docs/kinescope-api.md](docs/kinescope-api.md) |
 
 ### Offline
 

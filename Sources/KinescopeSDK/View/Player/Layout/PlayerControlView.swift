@@ -82,7 +82,7 @@ extension PlayerControlView: PlayerControlInput {
         timeIndicator.isHidden = liveMode || !config.showsTimeIndicator
         liveIndicator.isHidden = !liveMode
         if let live {
-            liveIndicator.set(animated: live)
+            liveIndicator.set(synced: live)
         }
         pinTimeline(afterLiveBadge: liveMode)
     }
@@ -174,11 +174,15 @@ extension PlayerControlView: TimelineOutput {
 
     func onUpdate() {
         scrubTitleLabel.isHidden = true
+        liveIndicator.set(scrubbing: false, atLiveEdge: false)
         output?.onUpdate()
     }
 
     func onTimelinePositionChanged(to position: CGFloat) {
         updateScrubTitle(position: position)
+        if !liveIndicator.isHidden {
+            liveIndicator.set(scrubbing: true, atLiveEdge: position >= 0.995)
+        }
         output?.onTimelinePositionChanged(to: position)
     }
 

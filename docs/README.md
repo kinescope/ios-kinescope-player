@@ -1,6 +1,6 @@
 # Kinescope iOS SDK
 
-Guides for the player, the vertical Shorts feed, offline FairPlay downloads, and the dashboard catalog. The player, downloads, and catalog are the `KinescopeSDK` library; the feed is `KinescopeShorts`. See [Installation](installation.md).
+Guides for the player, the vertical Shorts feed, offline FairPlay downloads, and the Kinescope API catalog. The player, downloads, and catalog are the `KinescopeSDK` library; the feed is `KinescopeShorts`. See [Installation](installation.md).
 
 ### Getting started
 
@@ -26,11 +26,11 @@ Guides for the player, the vertical Shorts feed, offline FairPlay downloads, and
 | [Subtitles](subtitles-and-settings.md) | Cues, search, style |
 | [Analytics](analytics.md) | Playback events |
 
-### Dashboard API
+### Kinescope API
 
 | Guide | What it covers |
 | --- | --- |
-| [Dashboard API](dashboard-api.md) | Video list and player templates |
+| [Kinescope API](kinescope-api.md) | Video list and player templates |
 
 ### Offline
 

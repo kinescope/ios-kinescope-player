@@ -44,6 +44,22 @@ final class AudioOnlyTests: XCTestCase {
         XCTAssertNil(KinescopeVideoPlayer.qualityNumber(in: "HD"))
     }
 
+    func testLiveRenditionsComeFromTheMaster() {
+        let playlist = "#EXTM3U\n#EXT-X-INDEPENDENT-SEGMENTS\n"
+            + "#EXT-X-STREAM-INF:BANDWIDTH=2188000,RESOLUTION=1280x720,CODECS=\"mp4a.40.2,avc1.4D401F\"\r\n720p/media.m3u8\r\n"
+            + "#EXT-X-STREAM-INF:BANDWIDTH=3283000,RESOLUTION=1920x1080,CODECS=\"mp4a.40.2,avc1.640028\"\r\n1080p/media.m3u8\r\n"
+            + "#EXT-X-STREAM-INF:BANDWIDTH=1094000,RESOLUTION=640x360,CODECS=\"mp4a.40.2,avc1.4D401E\"\r\n360p/media.m3u8\r\n"
+            + "#EXT-X-STREAM-INF:BANDWIDTH=1456000,RESOLUTION=852x480,CODECS=\"mp4a.40.2,avc1.4D401F\"\r\n480p/media.m3u8\r\n"
+        let renditions = KinescopeVideoPlayer.streamRenditions(in: playlist)
+        XCTAssertEqual(renditions.map(\.name), ["1080p", "720p", "480p", "360p"])
+        XCTAssertEqual(renditions.map(\.height), [1080, 720, 480, 360])
+    }
+
+    func testPortraitRenditionIsNamedByTheShorterSide() {
+        let playlist = "#EXT-X-STREAM-INF:BANDWIDTH=1971736,RESOLUTION=478x854,AUDIO=\"a\"\nmedia.m3u8"
+        XCTAssertEqual(KinescopeVideoPlayer.streamRenditions(in: playlist).map(\.name), ["478p"])
+    }
+
     func testAudioOnlyNames() {
         XCTAssertTrue(KinescopeVideoPlayer.isAudioOnlyName("audio"))
         XCTAssertTrue(KinescopeVideoPlayer.isAudioOnlyName(" Audio_Only "))
@@ -51,4 +67,38 @@ final class AudioOnlyTests: XCTestCase {
         XCTAssertFalse(KinescopeVideoPlayer.isAudioOnlyName("720p"))
         XCTAssertFalse(KinescopeVideoPlayer.isAudioOnlyName(L10n.Player.auto))
     }
+}
+
+private protocol WeakListTestDelegate: AnyObject {}
+
+final class WeakDelegateListTests: XCTestCase {
+
+    private final class Listener: WeakListTestDelegate {}
+
+    func testListDoesNotKeepDelegatesAlive() {
+        var list = WeakDelegateList<WeakListTestDelegate>()
+        weak var released: Listener?
+        // The pool drains any autoreleased reference, so only the list could keep the listener.
+        autoreleasepool {
+            let listener = Listener()
+            released = listener
+            list.add(listener)
+            list.add(listener)
+            XCTAssertEqual(list.all.count, 1)
+        }
+        XCTAssertNil(released)
+        XCTAssertTrue(list.all.isEmpty)
+    }
+
+    func testRemove() {
+        var list = WeakDelegateList<WeakListTestDelegate>()
+        let first = Listener()
+        let second = Listener()
+        list.add(first)
+        list.add(second)
+        list.remove(first)
+        XCTAssertEqual(list.all.count, 1)
+        XCTAssertTrue(list.all.first === second)
+    }
+
 }

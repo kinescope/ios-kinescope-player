@@ -24,7 +24,8 @@ class AssetDownloader: KinescopeAssetDownloadable {
     private let assetLinksService: AssetLinksService
 
     private var fileService: FileService
-    private var delegates: [KinescopeAssetDownloadableDelegate] = []
+    /// Weak: a screen that subscribes must not be kept alive by the shared downloader.
+    private var delegates = WeakDelegateList<KinescopeAssetDownloadableDelegate>()
 
     // MARK: - Initialisation
 
@@ -125,13 +126,11 @@ class AssetDownloader: KinescopeAssetDownloadable {
     }
 
     func add(delegate: KinescopeAssetDownloadableDelegate) {
-        delegates.append(delegate)
+        delegates.add(delegate)
     }
 
     func remove(delegate: KinescopeAssetDownloadableDelegate) {
-        if let index = delegates.firstIndex(where: { delegate === $0 }) {
-            delegates.remove(at: index)
-        }
+        delegates.remove(delegate)
     }
 
     func restore() {
@@ -146,7 +145,7 @@ extension AssetDownloader: FileServiceDelegate {
 
     func downloadProgress(fileId: String, progress: Double) {
         Kinescope.shared.logger?.log(message: "Asset \(fileId) download progress: \(progress)", level: KinescopeLoggerLevel.network)
-        delegates.forEach {
+        delegates.all.forEach {
             $0.assetDownloadProgress(assetId: fileId, progress: progress)
         }
     }
@@ -154,7 +153,7 @@ extension AssetDownloader: FileServiceDelegate {
     func downloadError(fileId: String, error: KinescopeDownloadError) {
         Kinescope.shared.logger?.log(message: "Asset \(fileId) download failed with \(error)", level: KinescopeLoggerLevel.network)
         fileNamesStorage.deleteFileName(by: fileId)
-        delegates.forEach {
+        delegates.all.forEach {
             $0.assetDownloadError(assetId: fileId, error: error)
         }
     }
@@ -172,7 +171,7 @@ extension AssetDownloader: FileServiceDelegate {
             fileNamesStorage.deleteFileName(by: fileId)
             Kinescope.shared.logger?.log(message: "Asset \(fileId) saving failed with \(error)", level: KinescopeLoggerLevel.network)
         }
-        delegates.forEach {
+        delegates.all.forEach {
             $0.assetDownloadComplete(assetId: fileId, url: savedFileUrl)
         }
     }

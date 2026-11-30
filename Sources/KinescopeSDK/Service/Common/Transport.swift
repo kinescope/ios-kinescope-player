@@ -121,16 +121,8 @@ final class Transport {
                (200..<300).contains(httpResponse.statusCode),
                let responseData = data {
 
-                do {
-                    let decoder = JSONDecoder.default()
-
-                    self?.completionQueue.async {
-                        completion(.success(responseData))
-                    }
-                } catch let error {
-                    self?.completionQueue.async {
-                        completion(.failure(error))
-                    }
+                self?.completionQueue.async {
+                    completion(.success(responseData))
                 }
             }
         }.resume()

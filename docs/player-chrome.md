@@ -14,7 +14,7 @@ While scrubbing, the chapter title sits above the bar.
 
 ## Playlist
 
-`player.setPlaylist(_:currentItemId:)` shows the playlist button. The in-player sheet lists the items. The example Playlist test is a separate screen: a 211pt player on top and the dashboard catalog underneath. It does not autoplay the first row.
+`player.setPlaylist(_:currentItemId:)` shows the playlist button. The in-player sheet lists the items. The example Playlist screen is a separate screen: a 211pt player on top and the Kinescope API catalog underneath. It opens on the first video.
 
 ## Taps
 

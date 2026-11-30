@@ -1,6 +1,6 @@
 import Foundation
 
-/// A video row from the dashboard list (`GET /v1/videos`).
+/// A video row from the Kinescope API list (`GET /v1/videos`).
 public struct KinescopeLibraryVideo: Equatable {
     public let id: String
     public let title: String
@@ -9,13 +9,13 @@ public struct KinescopeLibraryVideo: Equatable {
     public let summary: String?
 }
 
-public enum KinescopeDashboardError: Error {
+public enum KinescopeApiHelperError: Error {
     case missingAPIKey
     case badResponse
 }
 
-/// Dashboard API. Requires `KinescopeConfig.apiKey`.
-public enum KinescopeDashboard {
+/// Kinescope API (`api.kinescope.io`). Requires `KinescopeConfig.apiKey`.
+public enum KinescopeApiHelper {
 
     private static var cachedPages: [String: [KinescopeLibraryVideo]] = [:]
     private static var inflight: [String: [(Result<[KinescopeLibraryVideo], Error>) -> Void]] = [:]
@@ -29,7 +29,9 @@ public enum KinescopeDashboard {
                               completion: @escaping (Result<[KinescopeLibraryVideo], Error>) -> Void) {
         let project = Self.filter(projectId)
         let folder = Self.filter(folderId)
-        let key = "\(page)x\(perPage)|\(project ?? "")|\(folder ?? "")"
+        // The token is part of the key: another token sees another library.
+        let token = Kinescope.shared.config?.apiKey ?? ""
+        let key = "\(token.hashValue)|\(page)x\(perPage)|\(project ?? "")|\(folder ?? "")"
         if let cached = cachedPages[key] {
             DispatchQueue.main.async {
                 completion(.success(cached))
@@ -42,7 +44,7 @@ public enum KinescopeDashboard {
         }
         inflight[key] = [completion]
         guard let apiKey = Kinescope.shared.config?.apiKey, !apiKey.isEmpty else {
-            finish(key, .failure(KinescopeDashboardError.missingAPIKey))
+            finish(key, .failure(KinescopeApiHelperError.missingAPIKey))
             return
         }
         var components = URLComponents(string: "https://api.kinescope.io/v1/videos/")
@@ -58,7 +60,7 @@ public enum KinescopeDashboard {
         }
         components?.queryItems = query
         guard let url = components?.url else {
-            finish(key, .failure(KinescopeDashboardError.badResponse))
+            finish(key, .failure(KinescopeApiHelperError.badResponse))
             return
         }
         var request = URLRequest(url: url)
@@ -71,7 +73,7 @@ public enum KinescopeDashboard {
                       let envelope = try? JSONDecoder().decode(VideoListEnvelope.self, from: data) {
                 result = .success(envelope.videos)
             } else {
-                result = .failure(KinescopeDashboardError.badResponse)
+                result = .failure(KinescopeApiHelperError.badResponse)
             }
             DispatchQueue.main.async {
                 if case .success(let videos) = result {
@@ -144,3 +146,11 @@ private struct Poster: Decodable {
         return URL(string: raw)
     }
 }
+
+// MARK: - Renamed in 1.0.5
+
+@available(*, deprecated, renamed: "KinescopeApiHelper")
+public typealias KinescopeDashboard = KinescopeApiHelper
+
+@available(*, deprecated, renamed: "KinescopeApiHelperError")
+public typealias KinescopeDashboardError = KinescopeApiHelperError

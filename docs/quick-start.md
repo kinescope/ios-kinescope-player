@@ -11,7 +11,7 @@ import KinescopeSDK
 ```swift
 func application(_ application: UIApplication,
                  didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-    Kinescope.shared.setConfig(KinescopeConfig(apiKey: "<dashboard token>"))
+    Kinescope.shared.setConfig(KinescopeConfig(apiKey: "<Kinescope API token>"))
     return true
 }
 ```
@@ -62,7 +62,7 @@ KinescopePlayerConfig(videoId: videoId,
 
 ## Shorts
 
-With the `KinescopeShorts` product the feed is one view controller. It loads the videos of a dashboard project or folder (`nil` is no filter):
+With the `KinescopeShorts` product the feed is one view controller. It loads the videos of a Kinescope API project or folder (`nil` is no filter):
 
 ```swift
 import KinescopeSDK
@@ -72,4 +72,4 @@ let shorts = KinescopeShortsViewController(projectId: projectId, folderId: nil, 
 navigationController?.pushViewController(shorts, animated: true)
 ```
 
-The feed needs `Kinescope.shared.setConfig` with the dashboard token from step 1. Its look is set by `KinescopeShortsUIConfig`, see [Customization](customization.md#shorts).
+The feed needs `Kinescope.shared.setConfig` with the Kinescope API token from step 1. Its look is set by `KinescopeShortsUIConfig`, see [Customization](customization.md#shorts).

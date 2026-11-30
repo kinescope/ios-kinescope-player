@@ -6,7 +6,7 @@ The package has two libraries:
 
 | Product | What is inside |
 | --- | --- |
-| `KinescopeSDK` | Player, offline HLS downloads with FairPlay, dashboard catalog |
+| `KinescopeSDK` | Player, offline HLS downloads with FairPlay, Kinescope API catalog |
 | `KinescopeShorts` | Everything in `KinescopeSDK` plus the vertical Shorts feed (`KinescopeShortsViewController`) |
 
 An app that only plays video takes `KinescopeSDK` and does not ship the Shorts code and images.
@@ -24,7 +24,7 @@ platform :ios, '15.0'
 use_frameworks!
 
 target 'YourApp' do
-  pod 'KinescopeSDK', :git => 'https://github.com/kinescope/ios-kinescope-player.git', :tag => '1.0.4'
+  pod 'KinescopeSDK', :git => 'https://github.com/kinescope/ios-kinescope-player.git', :tag => '1.0.5'
 end
 ```
 
@@ -52,7 +52,7 @@ end
 
 ## Swift Package Manager
 
-In Xcode, add the package `https://github.com/kinescope/ios-kinescope-player.git` with `Exact Version` `1.0.4`, then add one product to the app target:
+In Xcode, add the package `https://github.com/kinescope/ios-kinescope-player.git` with `Exact Version` `1.0.5`, then add one product to the app target:
 
 - `KinescopeSDK` for the player only
 - `KinescopeShorts` for the Shorts feed. The player comes with it, so do not add `KinescopeSDK` as well: the player would be linked twice
@@ -60,7 +60,7 @@ In Xcode, add the package `https://github.com/kinescope/ios-kinescope-player.git
 In `Package.swift` of your own package:
 
 ```swift
-.package(url: "https://github.com/kinescope/ios-kinescope-player.git", exact: "1.0.4"),
+.package(url: "https://github.com/kinescope/ios-kinescope-player.git", exact: "1.0.5"),
 
 // player only
 .product(name: "KinescopeSDK", package: "ios-kinescope-player"),
@@ -77,12 +77,12 @@ The package lives at the repository root (`Package.swift`, tools 5.3, iOS 15).
 Call configuration once at launch, before the first player:
 
 ```swift
-Kinescope.shared.setConfig(KinescopeConfig(apiKey: "<dashboard token>"))
+Kinescope.shared.setConfig(KinescopeConfig(apiKey: "<Kinescope API token>"))
 ```
 
-A public video plays without an API key. The key is required for `KinescopeDashboard.videos` and for creating player templates.
+A public video plays without an API key. The key is required for `KinescopeApiHelper.videos` and for creating player templates.
 
-`KinescopeConfig` also takes `endpoint` (host for `{videoId}.json`, `baseUrl` in the web embed), `referer` (for dashboard domain restrictions), and `userAgent` (`User-Agent` for metadata, stream, and subtitle requests).
+`KinescopeConfig` also takes `endpoint` (host for `{videoId}.json`, `baseUrl` in the web embed), `referer` (for domain restrictions set in Kinescope), and `userAgent` (`User-Agent` for metadata, stream, and subtitle requests). Keep the app's own name in `userAgent`: the server picks the DRM by it, and a value that looks like Safari 18 on macOS turns `free` protection into `commercial`.
 
 ## Logger
 

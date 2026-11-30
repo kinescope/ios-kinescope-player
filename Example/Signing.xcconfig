@@ -1,0 +1,11 @@
+// Signing of the example app. These are the repository defaults.
+// To run on your iPhone, create Signing.local.xcconfig next to this file (it is not in git)
+// with your own values; it overrides these and survives `make project`:
+//
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   PRODUCT_BUNDLE_IDENTIFIER = com.yourname.kinescope.example
+
+DEVELOPMENT_TEAM = EFAAG9GXN4
+PRODUCT_BUNDLE_IDENTIFIER = io.kinescope.example
+
+#include? "Signing.local.xcconfig"

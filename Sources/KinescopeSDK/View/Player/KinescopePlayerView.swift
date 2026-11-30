@@ -434,6 +434,15 @@ public class KinescopePlayerView: UIView {
 
 public extension KinescopePlayerView {
 
+    /// Shows the default poster (`defaultPoster` of the configuration, or the built-in one)
+    /// in a view that has no player yet, e.g. before the user picks a stream.
+    /// The next `attach(view:)` replaces it with the video's own poster.
+    func showDefaultPoster() {
+        isVideoPresented = false
+        playerView?.isHidden = true
+        set(preview: nil)
+    }
+
     /// Set Layout and Appearance Configuration
     ///
     /// - parameter config: Configuration of player
@@ -490,7 +499,7 @@ public extension KinescopePlayerView {
     }
 
     /// Center button, seek bar and the gradient bands, after fullscreen has finished moving.
-    public func revealControls(autoHide: Bool) {
+    func revealControls(autoHide: Bool) {
         overlayDebouncer.handler = { }
         overlay?.isHidden = false
         overlay?.isUserInteractionEnabled = true

@@ -6,7 +6,7 @@
 
 | Field | Role |
 | --- | --- |
-| `videoId` | Dashboard or embed id |
+| `videoId` | Video id from Kinescope API or the embed id |
 | `looped` | Start again at the end |
 | `repeatingMode` | Retry policy for failed loads |
 | `localPlaybackURL` | File URL instead of the network stream |
@@ -29,6 +29,8 @@ player.seek(to: 30)
 player.setVolume(0)
 player.select(quality: .auto(hlsLink: hls))
 player.selectQuality(named: "720")   // 720, 720p, auto, audio
+player.availableQualities            // ["auto", "1080p", "720p", …, "audio"]
+player.selectedQuality               // "auto", "720p" or "audio"
 player.setPreload("auto")            // none, metadata, auto
 player.enterFullscreen()
 player.exitFullscreen()
@@ -57,7 +59,7 @@ player.disableSubtitles()
 | `preload` | `player.setPreload(_:)` |
 | `baseUrl` | `KinescopeConfig(endpoint:)`, for the whole app |
 | `userAgent` | `KinescopeConfig(userAgent:)`, for the whole app |
-| `watermark` | From the dashboard, see [Customization](customization.md#watermark) |
+| `watermark` | From Kinescope API (video metadata), see [Customization](customization.md#watermark) |
 
 ## Background video
 

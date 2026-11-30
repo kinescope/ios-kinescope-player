@@ -1,3 +1,9 @@
+## 1.0.5
+
+- Live broadcasts with DRM: improved playback of protected live streams
+- `KinescopeDashboard` is renamed to `KinescopeApiHelper` (and `KinescopeDashboardError` to `KinescopeApiHelperError`). The old names still compile, marked deprecated
+- Example app: reworked
+
 ## 1.0.4
 
 ### Added

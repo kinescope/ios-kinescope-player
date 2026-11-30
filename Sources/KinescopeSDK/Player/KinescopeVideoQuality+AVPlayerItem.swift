@@ -33,7 +33,13 @@ fileprivate extension KinescopeVideoQuality {
 
         let asset = Self.streamAsset(for: url)
 
-#if !targetEnvironment(simulator)
+#if targetEnvironment(simulator)
+        if dataProtectionHandler != nil {
+            let message = "FairPlay is not available in the Simulator: a protected video does not play here. "
+                + "Use a physical device."
+            Kinescope.shared.logger?.log(message: message, level: KinescopeLoggerLevel.drm)
+        }
+#else
         dataProtectionHandler?.bind(with: asset)
 #endif
         return Self.item(for: asset)

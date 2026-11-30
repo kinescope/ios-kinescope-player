@@ -13,6 +13,8 @@ final class PlaylistTestViewController: UIViewController {
     private var selectedId: String?
     private var player: KinescopeVideoPlayer?
     private var didInstallChrome = false
+    /// Playback starts only once the screen is shown; the menu builds this screen in advance.
+    private var isOnScreen = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -24,8 +26,10 @@ final class PlaylistTestViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        isOnScreen = true
         DispatchQueue.main.async { [weak self] in
             self?.ensureChrome()
+            self?.playFirstIfNeeded()
         }
     }
 
@@ -130,13 +134,14 @@ final class PlaylistTestViewController: UIViewController {
     }
 
     private func loadVideos() {
-        KinescopeDashboard.videos(projectId: KinescopeDemoConfig.projectId,
+        KinescopeApiHelper.videos(projectId: KinescopeDemoConfig.projectId,
                                   folderId: KinescopeDemoConfig.folderId) { [weak self] result in
             guard let self else { return }
             switch result {
             case .success(let videos):
                 self.videos = videos
                 self.tableView.reloadData()
+                self.playFirstIfNeeded()
             case .failure:
                 self.progressLabel.text = ""
             }
@@ -184,6 +189,14 @@ final class PlaylistTestViewController: UIViewController {
                 tableView.scrollToRow(at: path, at: .none, animated: false)
             }
         }
+    }
+
+    /// Opens on the first video, like a playlist on the web.
+    private func playFirstIfNeeded() {
+        guard isOnScreen, player == nil, selectedId == nil, let first = videos.first else {
+            return
+        }
+        play(first.id)
     }
 
     private func updateProgress() {

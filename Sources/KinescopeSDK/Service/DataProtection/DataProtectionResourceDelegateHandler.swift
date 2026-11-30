@@ -102,7 +102,7 @@ private extension DataProtectionResourceDelegateHandler {
         service.getContentKey(for: video, body: .init(spc: spc)) { [weak self] result in
             switch result {
             case .success(let response):
-                guard let ckcData = try? Data(base64Encoded: response.ckc) else {
+                guard let ckcData = Data(base64Encoded: response.ckc) else {
                     self?.handleError(.cannotDecodeCKC, for: loadingRequest)
                     return
                 }
