@@ -2,12 +2,14 @@
 
 Deployment target is iOS 15. The SDK is Swift. New versions are published as git tags, and the app pulls a tag through Swift Package Manager or CocoaPods (`:git` and `:tag`).
 
-The package has two libraries:
+The package has two libraries, each as a dynamic and a static product:
 
-| Product | What is inside |
-| --- | --- |
-| `KinescopeSDK` | Player, offline HLS downloads with FairPlay, Kinescope API catalog |
-| `KinescopeShorts` | Everything in `KinescopeSDK` plus the vertical Shorts feed (`KinescopeShortsViewController`) |
+| Product | Static product | What is inside |
+| --- | --- | --- |
+| `KinescopeSDK` | `KinescopeSDKStatic` | Player, offline HLS downloads with FairPlay, Kinescope API catalog |
+| `KinescopeShorts` | `KinescopeShortsStatic` | Everything in `KinescopeSDK` plus the vertical Shorts feed (`KinescopeShortsViewController`) |
+
+An app takes the dynamic product. The static ones are for a library that links the SDK into itself, see [React Native and other pods](#react-native-and-other-pods). Take exactly one product: a static and a dynamic one together link the player twice.
 
 An app that only plays video takes `KinescopeSDK` and does not ship the Shorts code and images.
 
@@ -24,7 +26,7 @@ platform :ios, '15.0'
 use_frameworks!
 
 target 'YourApp' do
-  pod 'KinescopeSDK', :git => 'https://github.com/kinescope/ios-kinescope-player.git', :tag => '1.0.5'
+  pod 'KinescopeSDK', :git => 'https://github.com/kinescope/ios-kinescope-player.git', :tag => '1.0.6'
 end
 ```
 
@@ -52,7 +54,7 @@ end
 
 ## Swift Package Manager
 
-In Xcode, add the package `https://github.com/kinescope/ios-kinescope-player.git` with `Exact Version` `1.0.5`, then add one product to the app target:
+In Xcode, add the package `https://github.com/kinescope/ios-kinescope-player.git` with `Exact Version` `1.0.6`, then add one product to the app target:
 
 - `KinescopeSDK` for the player only
 - `KinescopeShorts` for the Shorts feed. The player comes with it, so do not add `KinescopeSDK` as well: the player would be linked twice
@@ -60,7 +62,7 @@ In Xcode, add the package `https://github.com/kinescope/ios-kinescope-player.git
 In `Package.swift` of your own package:
 
 ```swift
-.package(url: "https://github.com/kinescope/ios-kinescope-player.git", exact: "1.0.5"),
+.package(url: "https://github.com/kinescope/ios-kinescope-player.git", exact: "1.0.6"),
 
 // player only
 .product(name: "KinescopeSDK", package: "ios-kinescope-player"),
@@ -71,6 +73,21 @@ In `Package.swift` of your own package:
 With `KinescopeShorts`, files that show the feed add `import KinescopeShorts`. Player types still come from `import KinescopeSDK`.
 
 The package lives at the repository root (`Package.swift`, tools 5.3, iOS 15).
+
+## React Native and other pods
+
+React Native 0.75+ can attach a Swift package to a pod with `spm_dependency`. Pods are static libraries by default, and a dynamic `KinescopeSDK` linked to a static pod is neither linked nor embedded by the app (`Undefined symbols … KinescopeSDK`). Use the static product in the pod's podspec:
+
+```ruby
+spm_dependency(s,
+  url: "https://github.com/kinescope/ios-kinescope-player.git",
+  requirement: { kind: "exactVersion", version: "1.0.6" },
+  products: ["KinescopeSDKStatic"])   # or KinescopeShortsStatic for the Shorts feed
+```
+
+The app's Podfile then needs neither `pod 'KinescopeSDK'` nor `pod 'M3U8Kit'`: the Swift package uses `M3U8Parser`, not the `M3U8Kit` pod. An app that had those lines removes them, or the SDK comes in twice, as a pod and as a package.
+
+Resources (images, fonts, strings) are in the `KinescopeSDK_KinescopeSDK.bundle` resource bundle, which SPM copies into the app with a static product as well. Static pods are the React Native default; with `use_frameworks!` (`USE_FRAMEWORKS=dynamic`) the static product has not been checked yet.
 
 ## App setup
 

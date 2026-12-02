@@ -22,6 +22,17 @@ let package = Package(
             name: "KinescopeShorts",
             type: .dynamic,
             targets: ["KinescopeSDK", "KinescopeShorts"]),
+        // The same two as static libraries, for a host that links the SDK into a static library,
+        // such as a CocoaPods pod (React Native `spm_dependency`). Apps that add the package
+        // directly keep the dynamic products. Take one of the four, never a static and a dynamic one.
+        .library(
+            name: "KinescopeSDKStatic",
+            type: .static,
+            targets: ["KinescopeSDK"]),
+        .library(
+            name: "KinescopeShortsStatic",
+            type: .static,
+            targets: ["KinescopeSDK", "KinescopeShorts"]),
     ],
     dependencies: [
         // Dependencies declare other packages that this package depends on.

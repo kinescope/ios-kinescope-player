@@ -1,3 +1,7 @@
+## 1.0.6
+
+- Static products `KinescopeSDKStatic` and `KinescopeShortsStatic` in `Package.swift`, for hosts that link the SDK into a static library, such as a React Native pod with `spm_dependency`. The dynamic products are unchanged
+
 ## 1.0.5
 
 - Live broadcasts with DRM: improved playback of protected live streams
