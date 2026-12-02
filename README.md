@@ -13,7 +13,7 @@ iOS SDK for [Kinescope](https://kinescope.io/) video: player, vertical Shorts fe
 ## Installation
 
 ```swift
-.package(url: "https://github.com/kinescope/ios-kinescope-player.git", exact: "1.0.5")
+.package(url: "https://github.com/kinescope/ios-kinescope-player.git", exact: "1.0.6")
 ```
 
 | Product | What is inside | Import |
@@ -21,7 +21,7 @@ iOS SDK for [Kinescope](https://kinescope.io/) video: player, vertical Shorts fe
 | `KinescopeSDK` | Player, live, offline downloads with FairPlay, Kinescope API | `import KinescopeSDK` |
 | `KinescopeShorts` | Everything in `KinescopeSDK` plus the vertical Shorts feed | `import KinescopeSDK` and `import KinescopeShorts` |
 
-Add one of them to the app target, not both. Deployment target is iOS 15. There is no tvOS target. See [docs/installation.md](docs/installation.md).
+Add one of them to the app target, not both. For a library that links the SDK into itself, such as a React Native pod (`spm_dependency`), the same two come as static products: `KinescopeSDKStatic` and `KinescopeShortsStatic`. Deployment target is iOS 15. There is no tvOS target. See [docs/installation.md](docs/installation.md).
 
 CocoaPods (`:git` and `:tag`) ships the player only; Shorts are Swift Package Manager only. CocoaPods Trunk stops accepting new versions on 2 December 2026, so `pod 'KinescopeSDK', '~> 1.0'` does not get later releases. Details, including the `post_install` block for iOS 15, are in [docs/installation.md](docs/installation.md).
 
