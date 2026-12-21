@@ -43,6 +43,8 @@ final public class KinescopeFullscreenViewController: UIViewController {
     private var onHandTurnLanded: (() -> Void)?
     var handTurnOutAngle: CGFloat?
     var isRotationDriven = false
+    /// Opened because the phone turned while the page stays upright: the turn animation runs as for the button.
+    var turnsWithPhone = false
 
     // MARK: - Init
 
@@ -63,7 +65,9 @@ final public class KinescopeFullscreenViewController: UIViewController {
 
     public override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
         if keepsPortraitForHandTurn {
-            return config.orientationMask.union(.portrait)
+            // Turned by the phone, the phone is already landscape: allowing landscape here would let
+            // the system turn the window in the middle of the animation.
+            return turnsWithPhone ? .portrait : config.orientationMask.union(.portrait)
         }
         return dismissOrientationMask ?? config.orientationMask
     }
@@ -87,6 +91,9 @@ final public class KinescopeFullscreenViewController: UIViewController {
     public override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         setNeedsStatusBarAppearanceUpdate()
+        // Ask for the hidden home indicator before the first frame: asked later, the white bar
+        // showed for a moment as fullscreen opened.
+        setNeedsUpdateOfHomeIndicatorAutoHidden()
     }
 
     public override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
@@ -196,6 +203,18 @@ extension KinescopeFullscreenViewController {
     private static var hidNavigationBar = false
     private(set) static var isTransitioning = false
     static var rotationDriven = false
+    /// Set by the player for the next presentation: the phone turned to landscape over a page that stays
+    /// upright. The window turns to this side with the same animation as the fullscreen button.
+    static var phoneTurnOrientation: UIInterfaceOrientation?
+
+    /// The page in this window never turns to landscape (its top controller is portrait only),
+    /// so turning the phone does not rotate the window by itself.
+    static func pageStaysUpright(in window: UIWindow?) -> Bool {
+        guard let top = topViewController(in: window) else {
+            return false
+        }
+        return top.supportedInterfaceOrientations.isDisjoint(with: .landscape)
+    }
     /// Black over the page while fullscreen comes up with a turn: the window can rotate before the fullscreen view is
     /// in it, and the page showed for a frame laid out in landscape (its sheet over the whole screen).
     private static var rotationCover: UIView?
@@ -209,13 +228,21 @@ extension KinescopeFullscreenViewController {
     }
 
     @discardableResult
-    static func dismiss(with completion: @escaping () -> Void) -> Bool {
+    static func dismiss(with done: @escaping () -> Void) -> Bool {
         guard let controller = presentedInstance,
               let presenting = controller.presentingViewController,
               !isTransitioning else {
             return false
         }
         isTransitioning = true
+        // Captions are laid out for the screen, not the video: while the picture turns and shrinks they stood
+        // apart from it, rewrapped and clipped. Hidden for the whole way back, shown once the player is on the page.
+        let captions = (controller.hostedPlayerView ?? controller.playerView)?.subtitleOverlay
+        hideCaptions(captions)
+        let completion = {
+            done()
+            revealCaptions(captions)
+        }
         let byRotation = rotationDriven
         rotationDriven = false
         let current = controller.view.window?.windowScene?.interfaceOrientation
@@ -240,7 +267,9 @@ extension KinescopeFullscreenViewController {
             restoreNavigationBar(of: presenting)
             presenting.view.layoutIfNeeded()
             controller.playerView?.dismissTransientChrome()
-            controller.glideToReturnFrame(controller.inlineFrameInWindow(), then: close)
+            controller.whenInlineFrameSettles { frame in
+                controller.glideToReturnFrame(frame, then: close)
+            }
             return true
         }
 
@@ -248,8 +277,10 @@ extension KinescopeFullscreenViewController {
         // reveals the page and its top bar sideways, then rotates them.
         controller.pendingDismissActive = true
         controller.dismissOrientationMask = targetMask
-        if controller.playerViewConfig.animatesFullscreen, controller.returnFrameInWindow != nil,
-           !byRotation, !UIDevice.current.orientation.isPortrait {
+        // Turned by the system, the picture landed upright in the middle of the screen and then floated up to the
+        // page. Held as it is while the window turns, it turns, shrinks and moves to its place in one motion:
+        // the way it came in, backwards. Also when the phone is already upright or was turned back.
+        if controller.playerViewConfig.animatesFullscreen, controller.returnFrameInWindow != nil {
             controller.handTurnOutAngle = turnAngle(for: current)
         }
         controller.playerView?.holdsControlReveal = true
@@ -306,7 +337,9 @@ extension KinescopeFullscreenViewController {
         // jumped there, and the page flashed in above and below it. It glides to where it stood instead while the
         // page shows through around it.
         if upright, controller.playerViewConfig.animatesFullscreen {
-            controller.glideToReturnFrame(controller.inlineFrameInWindow(), then: close)
+            controller.whenInlineFrameSettles { frame in
+                controller.glideToReturnFrame(frame, then: close)
+            }
         } else {
             close()
         }
@@ -358,6 +391,17 @@ extension KinescopeFullscreenViewController {
         }
     }
 
+    static func hideCaptions(_ captions: UIView?) {
+        captions?.layer.removeAllAnimations()
+        captions?.alpha = 0
+    }
+
+    static func revealCaptions(_ captions: UIView?) {
+        UIView.animate(withDuration: 0.2, delay: 0.05) {
+            captions?.alpha = 1
+        }
+    }
+
     static func turnAngle(for orientation: UIInterfaceOrientation?) -> CGFloat? {
         switch orientation {
         case .landscapeRight:
@@ -406,7 +450,8 @@ extension KinescopeFullscreenViewController {
 
     /// Before a turn into fullscreen: the player at its full landscape size, scaled down onto its place on the page.
     func prepareHandTurnIn() -> Bool {
-        guard playerViewConfig.animatesFullscreen, !isRotationDriven, !UIDevice.current.orientation.isLandscape,
+        guard playerViewConfig.animatesFullscreen, !isRotationDriven,
+              turnsWithPhone || !UIDevice.current.orientation.isLandscape,
               Self.turnAngle(for: config.orientation) != nil,
               let frame = returnFrameInWindow, frame.width > 1, frame.height > 1, let moved = unpinPlayer() else {
             return false
@@ -426,12 +471,20 @@ extension KinescopeFullscreenViewController {
 
     /// Turns and grows the player over the upright page, then switches the window to landscape at once:
     /// the picture is already where landscape puts it, so the switch does not show.
-    func runHandTurnIn(then done: @escaping () -> Void) {
+    func runHandTurnIn(then finish: @escaping () -> Void) {
         guard let moved = hostedPlayerView ?? playerView, let angle = Self.turnAngle(for: config.orientation) else {
             keepsPortraitForHandTurn = false
             pinPlayer()
-            done()
+            finish()
             return
+        }
+        // Laid out for the inline player, the captions rewrapped and stood off the turning picture: hidden while
+        // it turns, shown once it fills the screen.
+        let captions = moved.subtitleOverlay
+        Self.hideCaptions(captions)
+        let done = {
+            finish()
+            Self.revealCaptions(captions)
         }
         let background = config.backgroundColor
         UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut]) {
@@ -465,6 +518,39 @@ extension KinescopeFullscreenViewController {
         }
     }
 
+    /// The place on the page to glide back to, once it stops moving.
+    ///
+    /// UIKit lays the page out again as soon as the window turns upright, so there the first reading already holds.
+    /// A host that draws the page itself moves the player's container a few frames later:
+    /// gliding to the first reading landed on the old place, and the player jumped to the right one at the end.
+    /// Waits until the place reads the same for a few frames in a row, at most about 0.4 s.
+    func whenInlineFrameSettles(_ body: @escaping (CGRect?) -> Void) {
+        let interval = 1.0 / 60
+        let stableReadings = 4
+        let maxReadings = 24
+        var previous = inlineFrameInWindow()
+        var stable = 0
+        var readings = 0
+        var step: (() -> Void)?
+        step = { [weak self] in
+            guard let self else {
+                step = nil
+                return
+            }
+            readings += 1
+            let current = self.inlineFrameInWindow()
+            stable = current == previous ? stable + 1 : 0
+            previous = current
+            if stable >= stableReadings || readings >= maxReadings {
+                step = nil
+                body(current)
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + interval) { step?() }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + interval) { step?() }
+    }
+
     func inlineFrameInWindow() -> CGRect? {
         if let slot = playerSlot, let superview = slot.superview, let window = view.window, superview.window === window {
             return superview.convert(slot.frame, to: window)
@@ -472,12 +558,18 @@ extension KinescopeFullscreenViewController {
         return returnFrameInWindow
     }
 
-    func expandFromInlineFrame(then completion: @escaping () -> Void) {
+    func expandFromInlineFrame(then done: @escaping () -> Void) {
         guard playerViewConfig.animatesFullscreen, scalesFromSource, !isRotationDriven,
               let moved = hostedPlayerView ?? playerView, let frame = returnFrameInWindow, let window = view.window,
               frame.width > 1, frame.height > 1, window.bounds.insetBy(dx: -1, dy: -1).contains(frame) else {
-            completion()
+            done()
             return
+        }
+        let captions = moved.subtitleOverlay
+        Self.hideCaptions(captions)
+        let completion = {
+            done()
+            Self.revealCaptions(captions)
         }
         NSLayoutConstraint.deactivate(hostConstraints)
         moved.translatesAutoresizingMaskIntoConstraints = true
@@ -530,7 +622,16 @@ extension KinescopeFullscreenViewController {
         isTransitioning = true
         let byRotation = rotationDriven
         rotationDriven = false
-        let open: (KinescopeFullscreenConfiguration) -> Void = { configuration in
+        let phoneTurn = phoneTurnOrientation
+        phoneTurnOrientation = nil
+        let open: (KinescopeFullscreenConfiguration) -> Void = { chosen in
+            // Turned by the phone: land on the side the phone is turned to.
+            var configuration = chosen
+            if let phoneTurn, chosen.orientation.isLandscape {
+                configuration = KinescopeFullscreenConfiguration(orientation: phoneTurn,
+                                                                 orientationMask: chosen.orientationMask,
+                                                                 backgroundColor: chosen.backgroundColor)
+            }
             guard let presenting = topViewController(in: source.window) ?? ForegroundWindow.topViewController else {
                 isTransitioning = false
                 return
@@ -541,6 +642,7 @@ extension KinescopeFullscreenViewController {
             playerVC.loadViewIfNeeded()
             playerVC.returnAnchor = source
             playerVC.isRotationDriven = byRotation
+            playerVC.turnsWithPhone = phoneTurn != nil
             playerVC.returnFrameInWindow = source.window.map { source.convert(source.bounds, to: $0) }
             let windowLandscape = presenting.view.window?.windowScene?.interfaceOrientation.isLandscape ?? false
             let targetLandscape = configuration.orientation.isLandscape
@@ -731,6 +833,7 @@ private extension KinescopeFullscreenViewController {
     func hidePresenterChrome() {
         presentingViewController?.navigationController?.setNavigationBarHidden(true, animated: false)
         setNeedsStatusBarAppearanceUpdate()
+        setNeedsUpdateOfHomeIndicatorAutoHidden()
     }
 
     func setupInitialState() {

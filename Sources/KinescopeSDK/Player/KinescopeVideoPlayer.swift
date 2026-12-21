@@ -124,6 +124,8 @@ public class KinescopeVideoPlayer: KinescopePlayer, KinescopePlayerBody, Fullscr
     /// so leaving fullscreen by the button while holding the phone in landscape
     /// does not open it again at once.
     private var rotateEnterArmed = true
+    /// Pending fullscreen opened by turning the phone over a page that stays upright.
+    private var phoneTurnEnter: DispatchWorkItem?
     private var playbackRate: Float = KinescopePlayingRate.normal.rawValue
     private(set) var currentQuality = L10n.Player.auto
     private(set) var currentSubtitles: String?
@@ -1206,6 +1208,36 @@ private extension KinescopeVideoPlayer {
             exitFullscreenOnPortrait = isFullScreen || interfaceLandscape
             portraitExit?.cancel()
             portraitExit = nil
+        }
+
+        // A page that stays upright (its controller is portrait only, as in the example app):
+        // the window does not turn with the phone. Open fullscreen as the button does,
+        // with the turn animation, onto the side the phone is turned to. Waits a moment so a
+        // passing landscape reading while the phone lies flat does not open it.
+        if !interfaceLandscape && device.isLandscape && !isFullScreen
+            && rotateEnterArmed && !isPortraitContent
+            && KinescopeFullscreenViewController.pageStaysUpright(in: view.window) {
+            phoneTurnEnter?.cancel()
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, let view = self.view, !self.isFullScreenModeActive,
+                      !KinescopeFullscreenViewController.isPresented,
+                      !KinescopeFullscreenViewController.isTransitioning else {
+                    return
+                }
+                let current = UIDevice.current.orientation
+                guard current.isLandscape else {
+                    return
+                }
+                self.exitFullscreenOnPortrait = true
+                // UIDeviceOrientation.landscapeLeft has the top of the phone on the left:
+                // the interface turns to landscapeRight.
+                KinescopeFullscreenViewController.phoneTurnOrientation =
+                    current == .landscapeLeft ? .landscapeRight : .landscapeLeft
+                self.didPresentFullscreen(from: view)
+            }
+            phoneTurnEnter = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
+            return
         }
 
         // Device orientation can report landscape for a moment while the screen

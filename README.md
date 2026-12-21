@@ -13,7 +13,7 @@ iOS SDK for [Kinescope](https://kinescope.io/) video: player, vertical Shorts fe
 ## Installation
 
 ```swift
-.package(url: "https://github.com/kinescope/ios-kinescope-player.git", exact: "1.0.7")
+.package(url: "https://github.com/kinescope/ios-kinescope-player.git", exact: "1.0.8")
 ```
 
 | Product | What is inside | Import |
