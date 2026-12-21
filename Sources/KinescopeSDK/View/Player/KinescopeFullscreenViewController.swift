@@ -344,7 +344,19 @@ extension KinescopeFullscreenViewController {
 
     /// Moves the hosted player to its place on the page (``returnFrameInWindow``), fading this controller's background
     /// so the page (in the window under an over-full-screen presentation) shows around it, then runs `completion`.
-    func glideToReturnFrame(_ returnFrame: CGRect?, then completion: @escaping () -> Void) {
+    func glideToReturnFrame(_ returnFrame: CGRect?, then done: @escaping () -> Void) {
+        // Upright again, the captions sit at the bottom of the whole screen, under the letterboxed video,
+        // and rose with the player as it shrank. Fade them out for the glide; back once the player is on the page.
+        let captions = (hostedPlayerView ?? playerView)?.subtitleOverlay
+        UIView.animate(withDuration: 0.12) {
+            captions?.alpha = 0
+        }
+        let completion = {
+            done()
+            UIView.animate(withDuration: 0.2) {
+                captions?.alpha = 1
+            }
+        }
         // Only into a place on screen: a place outside the window (the page laid out differently meanwhile) would
         // send the video off the screen before the page shows it where it really is.
         guard let moved = hostedPlayerView ?? playerView, let frame = returnFrame, let window = view.window,

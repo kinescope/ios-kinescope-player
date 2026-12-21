@@ -6,6 +6,7 @@
 
 ### Fixed
 
+- Leaving fullscreen, the captions stood at the bottom of the screen under the video and rose with the shrinking player: they fade out for the glide back and return once the player is on the page
 - The home indicator showed for a moment as fullscreen opened or turned: the fullscreen controller now asks for it hidden before its first frame and on every turn, and defers the bottom-edge gesture
 - Leaving fullscreen in a host that lays out its page a few frames late (Flutter, React Native): the video glided to the player's old place, then jumped to the right one. It now waits until the place stops moving (a few frames, at most about 0.4 s) before gliding back
 
