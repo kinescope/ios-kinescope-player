@@ -284,8 +284,10 @@ extension KinescopeFullscreenViewController {
         // reveals the page and its top bar sideways, then rotates them.
         controller.pendingDismissActive = true
         controller.dismissOrientationMask = targetMask
-        if controller.playerViewConfig.animatesFullscreen, controller.returnFrameInWindow != nil,
-           !byRotation, !UIDevice.current.orientation.isPortrait {
+        // Turned by the system, the picture landed upright in the middle of the screen and then floated up to the
+        // page. Held as it is while the window turns, it turns, shrinks and moves to its place in one motion:
+        // the way it came in, backwards. Also when the phone is already upright or was turned back.
+        if controller.playerViewConfig.animatesFullscreen, controller.returnFrameInWindow != nil {
             controller.handTurnOutAngle = turnAngle(for: current)
         }
         controller.playerView?.holdsControlReveal = true
