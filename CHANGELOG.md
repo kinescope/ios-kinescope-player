@@ -1,3 +1,9 @@
+## Unreleased
+
+### Fixed
+
+- Leaving fullscreen in a host that lays out its page a few frames late (Flutter, React Native): the video glided to the player's old place, then jumped to the right one. It now waits until the place stops moving (a few frames, at most about 0.4 s) before gliding back
+
 ## 1.0.7
 
 ### Added

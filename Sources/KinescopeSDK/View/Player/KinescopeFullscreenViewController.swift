@@ -240,7 +240,9 @@ extension KinescopeFullscreenViewController {
             restoreNavigationBar(of: presenting)
             presenting.view.layoutIfNeeded()
             controller.playerView?.dismissTransientChrome()
-            controller.glideToReturnFrame(controller.inlineFrameInWindow(), then: close)
+            controller.whenInlineFrameSettles { frame in
+                controller.glideToReturnFrame(frame, then: close)
+            }
             return true
         }
 
@@ -306,7 +308,9 @@ extension KinescopeFullscreenViewController {
         // jumped there, and the page flashed in above and below it. It glides to where it stood instead while the
         // page shows through around it.
         if upright, controller.playerViewConfig.animatesFullscreen {
-            controller.glideToReturnFrame(controller.inlineFrameInWindow(), then: close)
+            controller.whenInlineFrameSettles { frame in
+                controller.glideToReturnFrame(frame, then: close)
+            }
         } else {
             close()
         }
@@ -463,6 +467,39 @@ extension KinescopeFullscreenViewController {
                 }
             }
         }
+    }
+
+    /// The place on the page to glide back to, once it stops moving.
+    ///
+    /// UIKit lays the page out again as soon as the window turns upright, so there the first reading already holds.
+    /// A host that draws the page itself (Flutter, React Native) moves the player's container a few frames later:
+    /// gliding to the first reading landed on the old place, and the player jumped to the right one at the end.
+    /// Waits until the place reads the same for a few frames in a row, at most about 0.4 s.
+    func whenInlineFrameSettles(_ body: @escaping (CGRect?) -> Void) {
+        let interval = 1.0 / 60
+        let stableReadings = 4
+        let maxReadings = 24
+        var previous = inlineFrameInWindow()
+        var stable = 0
+        var readings = 0
+        var step: (() -> Void)?
+        step = { [weak self] in
+            guard let self else {
+                step = nil
+                return
+            }
+            readings += 1
+            let current = self.inlineFrameInWindow()
+            stable = current == previous ? stable + 1 : 0
+            previous = current
+            if stable >= stableReadings || readings >= maxReadings {
+                step = nil
+                body(current)
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + interval) { step?() }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + interval) { step?() }
     }
 
     func inlineFrameInWindow() -> CGRect? {
