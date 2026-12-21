@@ -15,7 +15,7 @@ public enum Kinescope {
 
     /// SDK version. Keep in step with `KinescopeSDK.podspec` and the git tag.
     /// Sent in analytics as the player version.
-    public static let sdkVersion = "1.0.7"
+    public static let sdkVersion = "1.0.8"
 
     /// Singleton entry to kinescope services
     public static let shared: SharedManager = Manager()
