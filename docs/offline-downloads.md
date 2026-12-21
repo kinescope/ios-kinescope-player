@@ -131,7 +131,7 @@ Those URLs come from `Kinescope.shared.inspector`. The download path passes `per
 ```text
 AVFoundation -> SDK: content key request
 SDK: respondByRequestingPersistableContentKeyRequest
-SDK -> certificate URL: DER certificate
+SDK -> certificate URL: DER certificate (once per app run, then from memory)
 SDK: SPC via makeStreamingContentKeyRequestData
 SDK -> license URL: {"spc":"<base64>"}
 license server -> SDK: {"ckc":"<base64>"}

@@ -83,9 +83,17 @@ playerView.setLayout(with: .builder()
 
 ## Poster
 
-The player shows `poster` from the video payload as soon as the inspector returns. `setLayout` must include a preview service (the default layout does). Until then, or when the preview URL cannot be loaded, the view shows `defaultPoster`.
+The player shows `poster` from the video payload as soon as the inspector returns. It stays until the picture starts moving, so a still or black first frame never shows in between. `setLayout` must include a preview service (the default layout does). Until then, or when the preview URL cannot be loaded, the view shows `defaultPoster`.
 
-Turn the built-in poster off to keep the view empty in those cases:
+Turn posters off completely, the video's own and the default one; the view stays black until the picture:
+
+```swift
+playerView.setLayout(with: .builder()
+    .setShowsPoster(false)
+    .build())
+```
+
+To keep the video's own poster and only drop the built-in one when there is none, turn the built-in poster off:
 
 ```swift
 playerView.setLayout(with: .builder()
@@ -94,6 +102,18 @@ playerView.setLayout(with: .builder()
 ```
 
 The video's own poster is still shown.
+
+### Next video in the same view
+
+When a view that already showed a video gets the next one (a new player attached to it, as in a playlist), the view stays black until the new video's first frame, without a poster in between. To show the new video's poster while it loads:
+
+```swift
+playerView.setLayout(with: .builder()
+    .setShowsPosterOnVideoChange(true)
+    .build())
+```
+
+The first video in a view always shows its poster.
 
 Use your own images in place of the built-in ones:
 

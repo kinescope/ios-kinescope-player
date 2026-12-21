@@ -107,7 +107,9 @@ final class LiveTestViewController: UIViewController, UITextFieldDelegate {
     private func play(_ liveId: String) {
         releasePlayer()
         // The stub has no controls; the stream gets the full chrome.
-        playerView.setLayout(with: .default)
+        playerView.setLayout(with: .builder()
+            .setShowsPosterOnVideoChange(true)
+            .build())
         let player = KinescopeVideoPlayer(config: .init(videoId: liveId))
         player.attach(view: playerView)
         player.play()

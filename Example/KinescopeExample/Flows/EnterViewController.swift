@@ -49,6 +49,7 @@ final class EnterViewController: UIViewController {
         destination.videoId = videoId
         destination.uiEnabled = true
         destination.demoPlaylist = pendingPlaylist
+        destination.showsSubtitles = videoId == Sample.subtitles
         pendingPlaylist = []
     }
 

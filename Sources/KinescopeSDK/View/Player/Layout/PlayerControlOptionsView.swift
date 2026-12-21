@@ -191,20 +191,24 @@ private extension PlayerControlOptionsView {
         var anchor = row.trailingAnchor
         for (index, option) in options.enumerated().reversed() {
             let collapsed = index < hiddenCount
-            let (button, width) = createButton(from: option, at: index, width: collapsed ? 0 : Constants.buttonSide)
-            button.alpha = collapsed ? 0 : 1
-            row.addSubview(button)
+            let (button, buttonWidth) = createButton(from: option, at: index)
+            // A hidden button keeps its full size inside a slot that opens: grown from zero width itself, its icon
+            // was laid out squeezed and stretched back during the reveal, and blinked (AirPlay, settings).
+            let item = collapsed ? slot(holding: button) : button
+            let width = collapsed ? pin(item, width: 0) : buttonWidth
+            item.alpha = collapsed ? 0 : 1
+            row.addSubview(item)
             NSLayoutConstraint.activate([
-                button.trailingAnchor.constraint(equalTo: anchor),
-                button.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-                button.heightAnchor.constraint(equalToConstant: Constants.buttonSide)
+                item.trailingAnchor.constraint(equalTo: anchor),
+                item.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+                item.heightAnchor.constraint(equalToConstant: Constants.buttonSide)
             ])
             if collapsed {
                 extraWidths.append(width)
             }
             buttons.insert(button, at: 0)
             buttonWidths.insert(width, at: 0)
-            anchor = button.leadingAnchor
+            anchor = item.leadingAnchor
         }
 
         set(subtitleOn: isSubtitleOn)
@@ -213,6 +217,20 @@ private extension PlayerControlOptionsView {
         button(for: .settings)?.setImage(settingsImage, for: .normal)
         button(for: .settings)?.setImage(settingsImage, for: .selected)
         invalidateIntrinsicContentSize()
+    }
+
+    /// A clipping slot with `button` centred in it at its full size; the slot's width is what opens and closes.
+    func slot(holding button: UIView) -> UIView {
+        let slot = UIView()
+        slot.clipsToBounds = true
+        slot.translatesAutoresizingMaskIntoConstraints = false
+        slot.addSubview(button)
+        NSLayoutConstraint.activate([
+            button.centerXAnchor.constraint(equalTo: slot.centerXAnchor),
+            button.centerYAnchor.constraint(equalTo: slot.centerYAnchor),
+            button.heightAnchor.constraint(equalToConstant: Constants.buttonSide)
+        ])
+        return slot
     }
 
     func pin(_ button: UIView, width: CGFloat) -> NSLayoutConstraint {
@@ -231,7 +249,8 @@ private extension PlayerControlOptionsView {
     func clearStack() {
         extraWidths.removeAll()
         buttonWidths.removeAll()
-        buttons.forEach { $0.removeFromSuperview() }
+        // The row holds the buttons and the slots of the hidden ones.
+        row.subviews.forEach { $0.removeFromSuperview() }
         buttons.removeAll()
     }
 

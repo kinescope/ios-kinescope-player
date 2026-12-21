@@ -52,6 +52,11 @@ public protocol KinescopeVideoPlayerDelegate: AnyObject {
     func playerDidEnterFullscreen()
     /// Triggered when the player has closed fullscreen
     func playerDidExitFullscreen()
+    func player(lostInlineContainerOf view: KinescopePlayerView)
+    /// Triggered when the caption search opened over the player: a host can hide its own buttons drawn over the video
+    func playerDidOpenCaptionSearch()
+    /// Triggered when the caption search closed, by its cross or because the player was torn down
+    func playerDidCloseCaptionSearch()
 }
 
 public extension KinescopeVideoPlayerDelegate {
@@ -76,4 +81,7 @@ public extension KinescopeVideoPlayerDelegate {
     func player(didSelectPlaylistItem item: KinescopePlaylistItem) { }
     func playerDidEnterFullscreen() { }
     func playerDidExitFullscreen() { }
+    func player(lostInlineContainerOf view: KinescopePlayerView) { }
+    func playerDidOpenCaptionSearch() { }
+    func playerDidCloseCaptionSearch() { }
 }

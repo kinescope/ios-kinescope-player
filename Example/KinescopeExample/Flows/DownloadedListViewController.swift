@@ -717,12 +717,12 @@ private final class DownloadCatalogCell: UITableViewCell {
         loadPoster(posterURL, cache: cache)
         let active = progress != nil
         bar.isHidden = !active
-        progressLabel.isHidden = !active
+        progressLabel.isHidden = true
         button.isEnabled = !active
         if let progress {
             bar.progress = Float(min(1, progress / 100))
-            progressLabel.text = String(format: "%.0f%%", progress)
-            button.setTitle("…", for: .normal)
+            button.setTitle(String(format: "%.0f%%", progress), for: .normal)
+            button.setTitleColor(UIColor.white.withAlphaComponent(0.64), for: .disabled)
         } else {
             button.setTitle("Скачать", for: .normal)
         }

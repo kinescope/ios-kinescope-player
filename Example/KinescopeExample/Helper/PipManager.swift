@@ -22,6 +22,11 @@ final class PipManager: NSObject, AVPictureInPictureControllerDelegate {
         self.pipController = pictureInPictureController
     }
 
+    func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController,
+                                    failedToStartPictureInPictureWithError error: Error) {
+        print("PiP failed to start: \(error)")
+    }
+
     func pictureInPictureControllerDidStopPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
         self.pipController = nil
         self.plaingVideoId = ""

@@ -13,13 +13,18 @@ final public class KinescopeFullscreenViewController: UIViewController {
 
     // MARK: - Private properties
 
-    private weak var playerView: KinescopePlayerView!
+    private weak var playerView: KinescopePlayerView?
 
     private var player: KinescopePlayer!
 
     private let config: KinescopeFullscreenConfiguration
     private let playerViewConfig: KinescopePlayerViewConfiguration
     weak var returnAnchor: UIView?
+    /// The player view to move onto this controller as it appears (``InstantPresentation``).
+    var pendingAdoption: KinescopePlayerView?
+    /// Where the player stood on the page, in window coordinates, when fullscreen took it; the way back after a turn
+    /// glides there.
+    var returnFrameInWindow: CGRect?
     /// Where the inline player view lived. Fullscreen moves that same view, so the
     /// AVPlayerLayer is not recreated. A new layer keeps the audio and drops the picture.
     private var playerSlot: PlayerSlot?
@@ -33,6 +38,11 @@ final public class KinescopeFullscreenViewController: UIViewController {
     var dismissOrientationMask: UIInterfaceOrientationMask?
     var pendingDismissActive = false
     var onRotationEnded: (() -> Void)?
+    private var handTurnInPending = false
+    private var keepsPortraitForHandTurn = false
+    private var onHandTurnLanded: (() -> Void)?
+    var handTurnOutAngle: CGFloat?
+    var isRotationDriven = false
 
     // MARK: - Init
 
@@ -52,7 +62,10 @@ final public class KinescopeFullscreenViewController: UIViewController {
     // MARK: - Orientation style
 
     public override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
-        dismissOrientationMask ?? config.orientationMask
+        if keepsPortraitForHandTurn {
+            return config.orientationMask.union(.portrait)
+        }
+        return dismissOrientationMask ?? config.orientationMask
     }
 
     public override var preferredInterfaceOrientationForPresentation: UIInterfaceOrientation {
@@ -81,17 +94,49 @@ final public class KinescopeFullscreenViewController: UIViewController {
         // Rotation brings the navigation bar back. Keep the top band off until fullscreen is gone.
         hidePresenterChrome()
         // Keep the pause card and the seek bar off while the video is turning.
-        playerView.holdsControlReveal = true
-        playerView.dismissTransientChrome()
+        playerView?.holdsControlReveal = true
+        playerView?.dismissTransientChrome()
+        // Leaving without animation: the turn back upright is instant too. Turned on again when the turn ends.
+        let turnsInHand = handTurnInPending || (pendingDismissActive && handTurnOutAngle != nil)
+        let turnsInstantly = turnsInHand || (pendingDismissActive && !playerViewConfig.animatesFullscreen)
+        if turnsInstantly {
+            UIView.setAnimationsEnabled(false)
+        }
         coordinator.animate(alongsideTransition: { _ in
             self.hidePresenterChrome()
+            guard turnsInHand, let moved = self.hostedPlayerView ?? self.playerView else {
+                return
+            }
+            let bounds = CGRect(origin: .zero, size: size)
+            if self.handTurnInPending {
+                moved.transform = .identity
+                moved.bounds = bounds
+                moved.center = CGPoint(x: bounds.midX, y: bounds.midY)
+            } else if let angle = self.handTurnOutAngle {
+                self.unpinPlayer()
+                moved.transform = .identity
+                moved.bounds = CGRect(x: 0, y: 0, width: bounds.height, height: bounds.width)
+                moved.center = CGPoint(x: bounds.midX, y: bounds.midY)
+                moved.transform = CGAffineTransform(rotationAngle: angle)
+            }
+            moved.layoutIfNeeded()
         }, completion: { [weak self] context in
+            if turnsInstantly {
+                UIView.setAnimationsEnabled(true)
+            }
             guard let self else {
                 return
             }
+            if self.handTurnInPending {
+                self.handTurnInPending = false
+                self.pinPlayer()
+                let landed = self.onHandTurnLanded
+                self.onHandTurnLanded = nil
+                landed?()
+            }
             if context.isCancelled {
-                self.playerView.holdsControlReveal = false
-                self.playerView.revealControls(autoHide: (self.player as? KinescopeVideoPlayer)?.isPlaying ?? false)
+                self.playerView?.holdsControlReveal = false
+                self.playerView?.revealControls(autoHide: (self.player as? KinescopeVideoPlayer)?.isPlaying ?? false)
                 return
             }
             let end = self.onRotationEnded
@@ -100,8 +145,7 @@ final public class KinescopeFullscreenViewController: UIViewController {
                 end?()
                 return
             }
-            self.playerView.holdsControlReveal = false
-            self.playerView.revealControls(autoHide: (self.player as? KinescopeVideoPlayer)?.isPlaying ?? false)
+            self.playerView?.holdsControlReveal = false
             end?()
         })
     }
@@ -126,6 +170,9 @@ final public class KinescopeFullscreenViewController: UIViewController {
 
     public override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        guard let playerView else {
+            return
+        }
         if playerView.playerView.player == nil {
             player.attach(view: playerView)
         }
@@ -133,6 +180,9 @@ final public class KinescopeFullscreenViewController: UIViewController {
 
     public override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
+        guard let playerView, playerView.isDescendant(of: view) else {
+            return
+        }
         player.detach(view: playerView)
     }
 }
@@ -145,48 +195,80 @@ extension KinescopeFullscreenViewController {
     private static var orientationBeforePresentation: UIInterfaceOrientation?
     private static var hidNavigationBar = false
     private(set) static var isTransitioning = false
+    static var rotationDriven = false
+    /// Black over the page while fullscreen comes up with a turn: the window can rotate before the fullscreen view is
+    /// in it, and the page showed for a frame laid out in landscape (its sheet over the whole screen).
+    private static var rotationCover: UIView?
 
     static var isPresented: Bool {
         presentedInstance?.presentingViewController != nil
     }
 
-    static func dismiss(with completion: @escaping () -> Void) {
+    static var canDismiss: Bool {
+        presentedInstance?.presentingViewController != nil && !isTransitioning
+    }
+
+    @discardableResult
+    static func dismiss(with completion: @escaping () -> Void) -> Bool {
         guard let controller = presentedInstance,
               let presenting = controller.presentingViewController,
               !isTransitioning else {
-            return
+            return false
         }
         isTransitioning = true
+        let byRotation = rotationDriven
+        rotationDriven = false
         let current = controller.view.window?.windowScene?.interfaceOrientation
         let target = orientationBeforePresentation ?? .portrait
         let needsRotate = current != nil && current != target && mask(for: target) != nil
         guard needsRotate, let targetMask = mask(for: target) else {
-            // Same orientation: the surface switches, the fullscreen layer just goes away.
-            controller.placePlayerBack()
+            let close = {
+                controller.placePlayerBack()
+                restoreNavigationBar(of: presenting)
+                presenting.view.layoutIfNeeded()
+                presenting.dismiss(animated: false) {
+                    isTransitioning = false
+                    presentedInstance = nil
+                    restoreOrientation(of: presenting)
+                    completion()
+                }
+            }
+            guard controller.playerViewConfig.animatesFullscreen, !byRotation else {
+                close()
+                return true
+            }
             restoreNavigationBar(of: presenting)
             presenting.view.layoutIfNeeded()
-            presenting.dismiss(animated: false) {
-                isTransitioning = false
-                presentedInstance = nil
-                restoreOrientation(of: presenting)
-                completion()
-            }
-            return
+            controller.playerView?.dismissTransientChrome()
+            controller.glideToReturnFrame(controller.inlineFrameInWindow(), then: close)
+            return true
         }
 
         // Turn the still-fullscreen video upright first. Dismissing before that
         // reveals the page and its top bar sideways, then rotates them.
         controller.pendingDismissActive = true
         controller.dismissOrientationMask = targetMask
-        controller.playerView.holdsControlReveal = true
-        controller.playerView.dismissTransientChrome()
+        if controller.playerViewConfig.animatesFullscreen, controller.returnFrameInWindow != nil,
+           !byRotation, !UIDevice.current.orientation.isPortrait {
+            controller.handTurnOutAngle = turnAngle(for: current)
+        }
+        controller.playerView?.holdsControlReveal = true
+        controller.playerView?.dismissTransientChrome()
         controller.onRotationEnded = {
             finishDismiss(controller, presenting: presenting, completion: completion)
         }
+        let turnsAtOnce = controller.handTurnOutAngle != nil || !controller.playerViewConfig.animatesFullscreen
+        if turnsAtOnce {
+            UIView.setAnimationsEnabled(false)
+        }
         requestOrientation(targetMask, for: controller)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            if turnsAtOnce {
+                UIView.setAnimationsEnabled(true)
+            }
             finishDismiss(controller, presenting: presenting, completion: completion)
         }
+        return true
     }
 
     /// Removes fullscreen only once the window matches the inline orientation.
@@ -220,7 +302,200 @@ extension KinescopeFullscreenViewController {
             }
         }
 
-        close()
+        // Turned back upright, the video stands letterboxed over the whole screen; put straight back on the page it
+        // jumped there, and the page flashed in above and below it. It glides to where it stood instead while the
+        // page shows through around it.
+        if upright, controller.playerViewConfig.animatesFullscreen {
+            controller.glideToReturnFrame(controller.inlineFrameInWindow(), then: close)
+        } else {
+            close()
+        }
+    }
+
+    /// Moves the hosted player to its place on the page (``returnFrameInWindow``), fading this controller's background
+    /// so the page (in the window under an over-full-screen presentation) shows around it, then runs `completion`.
+    func glideToReturnFrame(_ returnFrame: CGRect?, then completion: @escaping () -> Void) {
+        // Only into a place on screen: a place outside the window (the page laid out differently meanwhile) would
+        // send the video off the screen before the page shows it where it really is.
+        guard let moved = hostedPlayerView ?? playerView, let frame = returnFrame, let window = view.window,
+              frame.width > 1, frame.height > 1, window.bounds.insetBy(dx: -1, dy: -1).contains(frame) else {
+            completion()
+            return
+        }
+        let target = view.convert(frame, from: window)
+        if moved.transform != .identity {
+            let background = view.backgroundColor
+            let scale = videoScale(from: moved.bounds.size, into: target.size, of: moved)
+            UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut]) {
+                moved.center = CGPoint(x: target.midX, y: target.midY)
+                moved.transform = CGAffineTransform(scaleX: scale, y: scale)
+                self.view.backgroundColor = background?.withAlphaComponent(0)
+            } completion: { _ in
+                UIView.performWithoutAnimation {
+                    moved.transform = .identity
+                    moved.frame = target
+                    moved.layoutIfNeeded()
+                }
+                completion()
+            }
+            return
+        }
+        if !moved.translatesAutoresizingMaskIntoConstraints {
+            NSLayoutConstraint.deactivate(hostConstraints)
+            moved.translatesAutoresizingMaskIntoConstraints = true
+            moved.autoresizingMask = []
+            moved.frame = view.bounds
+        }
+        let background = view.backgroundColor
+        UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState]) {
+            moved.frame = target
+            moved.layoutIfNeeded()
+            self.view.backgroundColor = background?.withAlphaComponent(0)
+        } completion: { _ in
+            // The background stays clear: the dismiss can leave this view on screen for one more frame, and a black
+            // put back here showed as a full black frame between the glide and the page.
+            completion()
+        }
+    }
+
+    static func turnAngle(for orientation: UIInterfaceOrientation?) -> CGFloat? {
+        switch orientation {
+        case .landscapeRight:
+            return .pi / 2
+        case .landscapeLeft:
+            return -.pi / 2
+        default:
+            return nil
+        }
+    }
+
+    @discardableResult
+    func unpinPlayer() -> KinescopePlayerView? {
+        guard let moved = hostedPlayerView ?? playerView else {
+            return nil
+        }
+        if !moved.translatesAutoresizingMaskIntoConstraints {
+            NSLayoutConstraint.deactivate(hostConstraints)
+            moved.translatesAutoresizingMaskIntoConstraints = true
+            moved.autoresizingMask = []
+        }
+        return moved
+    }
+
+    func pinPlayer() {
+        guard let moved = hostedPlayerView ?? playerView, moved.translatesAutoresizingMaskIntoConstraints else {
+            return
+        }
+        moved.transform = .identity
+        moved.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate(hostConstraints)
+        view.layoutIfNeeded()
+    }
+
+    func videoScale(from size: CGSize, into target: CGSize, of player: KinescopePlayerView) -> CGFloat {
+        guard size.width > 1, size.height > 1 else {
+            return 1
+        }
+        let video = player.playerView.player?.currentItem?.presentationSize ?? .zero
+        guard video.width > 1, video.height > 1 else {
+            return min(target.width / size.width, target.height / size.height)
+        }
+        let fit = { (box: CGSize) -> CGFloat in min(box.width / video.width, box.height / video.height) * video.width }
+        return fit(target) / fit(size)
+    }
+
+    /// Before a turn into fullscreen: the player at its full landscape size, scaled down onto its place on the page.
+    func prepareHandTurnIn() -> Bool {
+        guard playerViewConfig.animatesFullscreen, !isRotationDriven, !UIDevice.current.orientation.isLandscape,
+              Self.turnAngle(for: config.orientation) != nil,
+              let frame = returnFrameInWindow, frame.width > 1, frame.height > 1, let moved = unpinPlayer() else {
+            return false
+        }
+        let screen = UIScreen.main.bounds.size
+        let landscape = CGSize(width: max(screen.width, screen.height), height: min(screen.width, screen.height))
+        moved.transform = .identity
+        moved.bounds = CGRect(origin: .zero, size: landscape)
+        moved.layoutIfNeeded()
+        let scale = videoScale(from: landscape, into: frame.size, of: moved)
+        moved.center = CGPoint(x: frame.midX, y: frame.midY)
+        moved.transform = CGAffineTransform(scaleX: scale, y: scale)
+        view.backgroundColor = view.backgroundColor?.withAlphaComponent(0)
+        keepsPortraitForHandTurn = true
+        return true
+    }
+
+    /// Turns and grows the player over the upright page, then switches the window to landscape at once:
+    /// the picture is already where landscape puts it, so the switch does not show.
+    func runHandTurnIn(then done: @escaping () -> Void) {
+        guard let moved = hostedPlayerView ?? playerView, let angle = Self.turnAngle(for: config.orientation) else {
+            keepsPortraitForHandTurn = false
+            pinPlayer()
+            done()
+            return
+        }
+        let background = config.backgroundColor
+        UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut]) {
+            moved.center = CGPoint(x: self.view.bounds.midX, y: self.view.bounds.midY)
+            moved.transform = CGAffineTransform(rotationAngle: angle)
+            self.view.backgroundColor = background
+        } completion: { _ in
+            self.handTurnInPending = true
+            self.keepsPortraitForHandTurn = false
+            self.onHandTurnLanded = done
+            let target = Self.mask(for: self.config.orientation) ?? self.config.orientationMask
+            UIView.setAnimationsEnabled(false)
+            Self.requestOrientation(target, for: self)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                guard let self, self.handTurnInPending else {
+                    return
+                }
+                UIView.setAnimationsEnabled(true)
+                self.handTurnInPending = false
+                UIView.animate(withDuration: 0.25) {
+                    moved.transform = .identity
+                    moved.bounds = self.view.bounds
+                    moved.center = CGPoint(x: self.view.bounds.midX, y: self.view.bounds.midY)
+                } completion: { _ in
+                    self.pinPlayer()
+                    let landed = self.onHandTurnLanded
+                    self.onHandTurnLanded = nil
+                    landed?()
+                }
+            }
+        }
+    }
+
+    func inlineFrameInWindow() -> CGRect? {
+        if let slot = playerSlot, let superview = slot.superview, let window = view.window, superview.window === window {
+            return superview.convert(slot.frame, to: window)
+        }
+        return returnFrameInWindow
+    }
+
+    func expandFromInlineFrame(then completion: @escaping () -> Void) {
+        guard playerViewConfig.animatesFullscreen, scalesFromSource, !isRotationDriven,
+              let moved = hostedPlayerView ?? playerView, let frame = returnFrameInWindow, let window = view.window,
+              frame.width > 1, frame.height > 1, window.bounds.insetBy(dx: -1, dy: -1).contains(frame) else {
+            completion()
+            return
+        }
+        NSLayoutConstraint.deactivate(hostConstraints)
+        moved.translatesAutoresizingMaskIntoConstraints = true
+        moved.autoresizingMask = []
+        moved.frame = view.convert(frame, from: window)
+        moved.layoutIfNeeded()
+        let background = view.backgroundColor
+        view.backgroundColor = background?.withAlphaComponent(0)
+        UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseInOut]) {
+            moved.frame = self.view.bounds
+            moved.layoutIfNeeded()
+            self.view.backgroundColor = background
+        } completion: { _ in
+            moved.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate(self.hostConstraints)
+            self.view.layoutIfNeeded()
+            completion()
+        }
     }
 
     /// Puts the same player view back into the screen it was taken from.
@@ -231,10 +506,18 @@ extension KinescopeFullscreenViewController {
         NSLayoutConstraint.deactivate(hostConstraints)
         hostConstraints = []
         moved.removeFromSuperview()
-        playerSlot?.restore(moved)
+        let restored = playerSlot?.restore(moved) ?? false
         playerSlot = nil
         hostedPlayerView = nil
+        if !restored {
+            Self.lostInlineContainer = true
+            Kinescope.shared.logger?.log(message: "Fullscreen closed, but the inline container of the player view is gone. "
+                                            + "The view is out of the window until the app adds it again.",
+                                         level: KinescopeLoggerLevel.player)
+        }
     }
+
+    static var lostInlineContainer = false
 
     static func present(player: KinescopePlayer,
                         video: KinescopeVideo,
@@ -245,8 +528,10 @@ extension KinescopeFullscreenViewController {
             return
         }
         isTransitioning = true
+        let byRotation = rotationDriven
+        rotationDriven = false
         let open: (KinescopeFullscreenConfiguration) -> Void = { configuration in
-            guard let presenting = ForegroundWindow.topViewController else {
+            guard let presenting = topViewController(in: source.window) ?? ForegroundWindow.topViewController else {
                 isTransitioning = false
                 return
             }
@@ -255,10 +540,12 @@ extension KinescopeFullscreenViewController {
                                                              playerViewConfig: playerViewConfig)
             playerVC.loadViewIfNeeded()
             playerVC.returnAnchor = source
+            playerVC.isRotationDriven = byRotation
+            playerVC.returnFrameInWindow = source.window.map { source.convert(source.bounds, to: $0) }
             let windowLandscape = presenting.view.window?.windowScene?.interfaceOrientation.isLandscape ?? false
             let targetLandscape = configuration.orientation.isLandscape
             playerVC.scalesFromSource = windowLandscape == targetLandscape
-            playerVC.modalPresentationStyle = .fullScreen
+            playerVC.modalPresentationStyle = .overFullScreen
             playerVC.transitioningDelegate = playerVC
             playerVC.modalPresentationCapturesStatusBarAppearance = true
             presentedInstance = playerVC
@@ -267,19 +554,45 @@ extension KinescopeFullscreenViewController {
                 navigation.setNavigationBarHidden(true, animated: false)
                 hidNavigationBar = true
             }
-            source.dismissTransientChrome()
             source.suppressControlReveal = true
+            source.dismissTransientChrome()
             if !playerVC.scalesFromSource {
                 source.holdsControlReveal = true
             }
-            playerVC.adopt(source)
+            // Same orientation: the controls stay as they are. Hidden here and shown again on completion they blinked,
+            // plainly when the inline player already filled the screen (a portrait video in a host's full-screen card).
+            // The view moves onto the fullscreen controller in the same pass that puts the controller on screen
+            // (``InstantPresentation``). Moved first and presented after, the page showed one frame without its
+            // player, a blink plainly seen on a portrait video whose fullscreen looks like the page's player.
+            // A turn (a landscape video from portrait) keeps the old order: the view moves first and the rotation
+            // is asked for right after the presentation, which hides the moment; asked for later it changed the turn.
+            playerVC.pendingAdoption = source
+            var turnsByHand = false
+            if !playerVC.scalesFromSource {
+                playerVC.adoptPendingView()
+                turnsByHand = playerVC.prepareHandTurnIn()
+                if !turnsByHand {
+                    coverPage(of: presenting)
+                }
+            }
+            // `animated` only with the view still waiting: then ``InstantPresentation`` runs, without a movement.
+            // With nothing to take over UIKit's default would run, the controller rising from the bottom.
+            presenting.present(playerVC, animated: playerVC.pendingAdoption != nil) {
+                playerVC.adoptPendingView()
+                guard turnsByHand else {
+                    isTransitioning = false
+                    removeRotationCover()
+                    completion()
+                    return
+                }
+                playerVC.runHandTurnIn {
+                    isTransitioning = false
+                    completion()
+                }
+            }
             // The surface is already on the fullscreen view. Landscape only rotates after that,
             // so the player rectangle does not travel into the new orientation.
-            presenting.present(playerVC, animated: false) {
-                isTransitioning = false
-                completion()
-            }
-            if !playerVC.scalesFromSource {
+            if !playerVC.scalesFromSource, !turnsByHand {
                 requestOrientation(configuration.orientationMask, for: playerVC)
             }
         }
@@ -296,6 +609,37 @@ extension KinescopeFullscreenViewController {
         } else {
             KinescopeFullscreenConfiguration.preferred(for: video, completion: open)
         }
+    }
+
+    private static func topViewController(in window: UIWindow?) -> UIViewController? {
+        var top = window?.rootViewController
+        while let presented = top?.presentedViewController, !presented.isBeingDismissed {
+            top = presented
+        }
+        return top
+    }
+
+    private static func coverPage(of presenting: UIViewController) {
+        removeRotationCover()
+        let cover = UIView(frame: presenting.view.bounds)
+        cover.backgroundColor = .black
+        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        cover.isUserInteractionEnabled = false
+        presenting.view.addSubview(cover)
+        rotationCover = cover
+        // Never left over the page: the presentation's completion removes it, this covers a presentation that never
+        // completes. By then fullscreen is on screen and hides the page itself.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak cover] in
+            guard let cover, cover === rotationCover else {
+                return
+            }
+            removeRotationCover()
+        }
+    }
+
+    private static func removeRotationCover() {
+        rotationCover?.removeFromSuperview()
+        rotationCover = nil
     }
 
     private static func restoreNavigationBar(of presenting: UIViewController) {
@@ -360,7 +704,18 @@ extension KinescopeFullscreenViewController: UIViewControllerTransitioningDelega
     public func animationController(forPresented presented: UIViewController,
                                     presenting: UIViewController,
                                     source: UIViewController) -> UIViewControllerAnimatedTransitioning? {
-        nil
+        guard pendingAdoption != nil else {
+            return nil
+        }
+        return InstantPresentation(prepare: { [weak self] in
+            self?.adoptPendingView()
+        }, animate: { [weak self] done in
+            guard let self else {
+                done()
+                return
+            }
+            self.expandFromInlineFrame(then: done)
+        })
     }
 
     public func animationController(forDismissed dismissed: UIViewController) -> UIViewControllerAnimatedTransitioning? {
@@ -381,6 +736,15 @@ private extension KinescopeFullscreenViewController {
     func setupInitialState() {
         view.backgroundColor = config.backgroundColor
         view.insetsLayoutMarginsFromSafeArea = false
+    }
+
+    /// Takes the view waiting for the presentation, if it has not been taken yet.
+    func adoptPendingView() {
+        guard let source = pendingAdoption else {
+            return
+        }
+        pendingAdoption = nil
+        adopt(source)
     }
 
     func adopt(_ source: KinescopePlayerView) {
@@ -433,9 +797,10 @@ private struct PlayerSlot {
                           frame: view.frame)
     }
 
-    func restore(_ view: UIView) {
+    @discardableResult
+    func restore(_ view: UIView) -> Bool {
         guard let superview else {
-            return
+            return false
         }
         view.translatesAutoresizingMaskIntoConstraints = translates
         view.autoresizingMask = autoresizing
@@ -446,5 +811,41 @@ private struct PlayerSlot {
             NSLayoutConstraint.activate(constraints + sizeConstraints)
         }
         superview.layoutIfNeeded()
+        return true
+    }
+}
+
+/// Presentation without an animation in which the player view moves onto the fullscreen controller in the same pass
+/// as the controller's view goes on screen, so no frame shows the page without its player.
+private final class InstantPresentation: NSObject, UIViewControllerAnimatedTransitioning {
+
+    private let prepare: () -> Void
+    private let animate: (@escaping () -> Void) -> Void
+
+    init(prepare: @escaping () -> Void, animate: @escaping (@escaping () -> Void) -> Void) {
+        self.prepare = prepare
+        self.animate = animate
+    }
+
+    func transitionDuration(using transitionContext: UIViewControllerContextTransitioning?) -> TimeInterval {
+        0.25
+    }
+
+    func animateTransition(using transitionContext: UIViewControllerContextTransitioning) {
+        let presented = transitionContext.viewController(forKey: .to)
+        guard let presented, let presentedView = transitionContext.view(forKey: .to) ?? presented.view else {
+            prepare()
+            transitionContext.completeTransition(true)
+            return
+        }
+        presentedView.frame = transitionContext.finalFrame(for: presented)
+        transitionContext.containerView.addSubview(presentedView)
+        UIView.performWithoutAnimation {
+            prepare()
+            presentedView.layoutIfNeeded()
+        }
+        animate {
+            transitionContext.completeTransition(!transitionContext.transitionWasCancelled)
+        }
     }
 }

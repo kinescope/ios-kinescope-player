@@ -26,6 +26,8 @@ player.play()
 player.pause()
 player.stop()
 player.seek(to: 30)
+player.setSpeed(1.5)                 // like the Speed row of the settings menu; 0 pauses
+player.playbackSpeed                 // 1.5
 player.setVolume(0)
 player.select(quality: .auto(hlsLink: hls))
 player.selectQuality(named: "720")   // 720, 720p, auto, audio
@@ -37,6 +39,8 @@ player.exitFullscreen()
 player.enableSubtitles("en")         // title, language code, or nil for the first track
 player.disableSubtitles()
 ```
+
+`setSpeed` keeps the speed for the next video of the same player. A new `KinescopeVideoPlayer` starts at `1`. The settings menu marks the speed when it is one of its rows (0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2) and shows Normal otherwise.
 
 `currentTime`, `duration`, `playbackSpeed`, `volume`, `isMuted`, `isFullscreen`, `subtitleTitles`, and `selectedSubtitleTitle` are available on `KinescopeVideoPlayer`.
 

@@ -21,4 +21,5 @@ protocol KinescopePlayerViewDelegate: AnyObject {
     func didSeekToLive()
     func didSeek(toTime seconds: TimeInterval)
     func didUpdate(subtitleStyle: SubtitleStyle)
+    func didChangeCaptionSearch(isOpen: Bool)
 }

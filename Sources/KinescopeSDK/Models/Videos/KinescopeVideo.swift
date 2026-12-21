@@ -20,7 +20,7 @@ public struct KinescopeVideo: Codable {
     public let chapters: KinescopeVideoChapter
     public let poster: KinescopeVideoPoster?
     public let attachments: [KinescopeVideoAdditionalMaterial]?
-    public let subtitles: [KinescopeVideoSubtitle]?
+    public internal(set) var subtitles: [KinescopeVideoSubtitle]?
     public let hlsLink: String
     public let dashLink: String?
     public let live: KinescopeStreamMeta?
@@ -70,7 +70,8 @@ extension KinescopeVideo {
             ?? KinescopeVideoChapter(items: nil)
         poster = try? container.decode(KinescopeVideoPoster.self, forKey: .poster)
         attachments = try? container.decode([KinescopeVideoAdditionalMaterial].self, forKey: .attachments)
-        subtitles = try? container.decode([KinescopeVideoSubtitle].self, forKey: .subtitles)
+        // One malformed track (a missing description or link) must not drop the others.
+        subtitles = (try? container.decode([LossySubtitle].self, forKey: .subtitles))?.compactMap(\.subtitle)
         hlsLink = try container.decodeIfPresent(String.self, forKey: .hlsLink) ?? ""
         dashLink = try container.decodeIfPresent(String.self, forKey: .dashLink)
         live = try? container.decode(KinescopeStreamMeta.self, forKey: .live)

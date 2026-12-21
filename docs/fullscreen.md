@@ -21,6 +21,9 @@ player.isFullscreen
 ```swift
 func playerDidEnterFullscreen() { }
 func playerDidExitFullscreen() { }
+// The screen the player view came from was released while fullscreen was open:
+// the view is out of the window, add it to the current screen. Comes before playerDidExitFullscreen.
+func player(lostInlineContainerOf view: KinescopePlayerView) { }
 ```
 
 Before 1.0.4 `enterFullscreen()` closed fullscreen on a second call. It no longer does.
@@ -64,9 +67,21 @@ A screen shown as a sheet (`.pageSheet`, the default) is not affected.
 
 ## Presentation
 
-The presented controller is `KinescopeFullscreenViewController`. Presentation and dismiss do not animate the player rectangle. The player is detached from the inline view and attached to the fullscreen view, then the controller is presented with `animated: false`. If the window orientation already matches the video, nothing else happens. If it does not (a landscape video opened from a portrait screen, and the reverse on the way back), the orientation request runs after the surface is already on the destination view.
+The presented controller is `KinescopeFullscreenViewController`, shown with `.overFullScreen` from the top controller of the window the player view is in. The app's screens stay in the window under the player: a SwiftUI `NavigationStack` keeps its path and `onDisappear` is not called. Rotation, the status bar and the home indicator still follow the fullscreen controller. The same player view moves onto the fullscreen view, so the picture never goes black.
 
-On dismiss the player is attached back to the inline view and the controller is dismissed the same way, without a frame animation. Portrait and landscape use this path.
+Without a turn (a portrait video, or a landscape video on a landscape screen) fullscreen animates: the video grows from its place on the page to the whole screen while the background fades in, and on the way out shrinks back to its place while the page shows through around it.
+
+With a turn (a landscape video opened from a portrait screen) the video turns a quarter and grows from its place on the page to the whole screen while the page is still upright and the background fades in; then the window switches to landscape at once, with the picture already where landscape puts it. On the way back the window switches upright at once with the picture still turned, then the video turns back and shrinks to its place on the page while the page shows around it. The picture keeps its size during the turn, so it does not slide inside the player. This hand-made turn is for the button and code. When the viewer turns the phone itself, the window rotates the usual system way. Entering and leaving fullscreen (with or without a turn) only the picture shows: the controls come with a tap. A video that has ended keeps its replay button.
+
+To switch at once, without growing, shrinking, the turn animation or the glide back, turn animation off in the layout:
+
+```swift
+playerView.setLayout(with: .builder()
+    .setAnimatesFullscreen(false)
+    .build())
+```
+
+A landscape video opened from a portrait screen also gets a black cover over the page while fullscreen comes up, so the page is never seen laid out for landscape during the turn.
 
 Hide the button with `player.disableOptions([.fullscreen])`. Rotation then follows `setFullscreenOnRotate`; unset, it is off with the button.
 

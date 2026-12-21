@@ -319,13 +319,16 @@ final class CustomPlayerViewController: UIViewController {
     private func applyChrome() {
         let tint = Self.color(from: accent) ?? UIColor(red: 97 / 255, green: 97 / 255, blue: 252 / 255, alpha: 1)
         if controls {
-            playerView.setLayout(with: .accentTimeLineAndPlayButton(with: tint))
+            playerView.setLayout(with: KinescopePlayerViewConfigurationBuilder(configuration: .accentTimeLineAndPlayButton(with: tint))
+                .setShowsPosterOnVideoChange(true)
+                .build())
         } else {
             playerView.setLayout(with: .builder()
                 .setGravity(.resizeAspect)
                 .setOverlay(nil)
                 .setControlPanel(nil)
                 .setShadowOverlay(nil)
+                .setShowsPosterOnVideoChange(true)
                 .build())
         }
         playerView.showsPlaybackRateSetting = playbackRate

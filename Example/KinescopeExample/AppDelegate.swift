@@ -114,14 +114,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     private func setupAudioSession() {
         do {
             let audioSession = AVAudioSession.sharedInstance()
-            if #available(iOS 11.0, *) {
-                try audioSession.setCategory(
-                    AVAudioSession.Category.playback,
-                    mode: AVAudioSession.Mode.default,
-                    policy: AVAudioSession.RouteSharingPolicy.longForm)
-            } else {
-                try audioSession.setCategory(.playback)
-            }
+            try audioSession.setCategory(.playback, mode: .moviePlayback)
         } catch {
             Kinescope.shared.logger?.log(error: error, level: KinescopeLoggerLevel.player)
         }

@@ -14,16 +14,16 @@ The key is needed for the catalog: **Playlist**, **Shorts**, the catalog on the 
 
 | Section | Screen | What it shows |
 | --- | --- | --- |
-| Playback | Playlist (API) | Player on top, a light list of the project below, copy link, "N of M videos". The first video starts when the screen opens |
+| Playback | Playlist (API) | Player on top without a poster (`setShowsPoster(false)`, black until the picture), a light list of the project below, copy link, "N of M videos". The first video starts when the screen opens |
 | Playback | Shorts (API) | `KinescopeShortsViewController` from the `KinescopeShorts` library with the catalog project. Its look is set by `KinescopeShortsUIConfig`; see [customization.md](customization.md#shorts). The poster stays until that page is playing. If the next page was already prepared on its own cell, its first frame shows as the swipe lands. The previous page and the next three are prepared one at a time after the feed has stopped |
 | Playback | Live | The default poster until a live id is entered, then the stream: live indicator, qualities, protected live |
-| Player features | Subtitles | Subtitle cues, their style, search by text |
+| Player features | Subtitles | Subtitle cues, their style, search by text. Subtitles are on from the start (`enableSubtitles()`) |
 | Player features | Chapters | Chapters on the timeline (rows show the start time), server watermark, **Audio** quality |
 | Player features | Custom Player (API) | Template save / use / update / delete (needs the key), and the playback switches (work without it) |
 | Protected content | DRM | FairPlay VOD, physical device only |
 | Protected content | Saved videos | Downloads, the download screen (by id with a status line, or from the catalog), offline playback |
 
-The sample ids are stand videos in `EnterViewController.Sample`.
+The sample ids are stand videos in `EnterViewController.Sample`. Posters: Playlist has none (`setShowsPoster(false)`), the other screens show the poster on the first video and on the next one in the same player (`setShowsPosterOnVideoChange(true)`).
 
 While the home screen is idle it builds the Playlist and Shorts view trees, so the first push does not assemble that chrome. Playback still starts only after the screen is on display. The example logger prints DRM events only. Set the scheme environment variable `KINESCOPE_VERBOSE` to `1` to print every player and analytics line. Those lines go through the Xcode debugger on the main thread, so leave them off while judging scroll and first open.
 
