@@ -2,14 +2,14 @@
 
 ### Added
 
-- Turning the phone to landscape over a page that stays upright (its controller is portrait only, as in the example app or a Flutter host) opens fullscreen with the same turn animation as the fullscreen button, onto the side the phone is turned to. Before, such a page did not open fullscreen on rotation, and a page that rotated itself showed the plain system rotation
+- Turning the phone to landscape over a page that stays upright (its controller is portrait only, as in the example app) opens fullscreen with the same turn animation as the fullscreen button, onto the side the phone is turned to. Before, such a page did not open fullscreen on rotation, and a page that rotated itself showed the plain system rotation
 
 ### Fixed
 
 - Leaving fullscreen with the phone upright or turned back, the system turned the picture upright in the middle of the screen, and it then floated up to the page. It now turns, shrinks and moves to its place in one motion, as on the way in
 - Captions stood apart from the picture, rewrapped and clipped, while it turned or grew into fullscreen and while it turned and shrank back: they are hidden for the transition and fade in once the player has landed
 - The home indicator showed for a moment as fullscreen opened or turned: the fullscreen controller now asks for it hidden before its first frame and on every turn
-- Leaving fullscreen in a host that lays out its page a few frames late (Flutter, React Native): the video glided to the player's old place, then jumped to the right one. It now waits until the place stops moving (a few frames, at most about 0.4 s) before gliding back
+- Leaving fullscreen in a host that lays out its page a few frames late: the video glided to the player's old place, then jumped to the right one. It now waits until the place stops moving (a few frames, at most about 0.4 s) before gliding back
 
 ## 1.0.7
 
@@ -43,7 +43,7 @@
 
 ## 1.0.6
 
-- Static products `KinescopeSDKStatic` and `KinescopeShortsStatic` in `Package.swift`, for hosts that link the SDK into a static library, such as a React Native pod with `spm_dependency`. The dynamic products are unchanged
+- Static products `KinescopeSDKStatic` and `KinescopeShortsStatic` in `Package.swift`, for hosts that link the SDK into a static library. The dynamic products are unchanged
 
 ## 1.0.5
 

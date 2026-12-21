@@ -1210,8 +1210,8 @@ private extension KinescopeVideoPlayer {
             portraitExit = nil
         }
 
-        // A page that stays upright (its controller is portrait only, as in the example app or a
-        // Flutter host): the window does not turn with the phone. Open fullscreen as the button does,
+        // A page that stays upright (its controller is portrait only, as in the example app):
+        // the window does not turn with the phone. Open fullscreen as the button does,
         // with the turn animation, onto the side the phone is turned to. Waits a moment so a
         // passing landscape reading while the phone lies flat does not open it.
         if !interfaceLandscape && device.isLandscape && !isFullScreen
