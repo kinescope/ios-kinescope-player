@@ -91,6 +91,16 @@ final public class KinescopeFullscreenViewController: UIViewController {
     public override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         setNeedsStatusBarAppearanceUpdate()
+        // Ask for the hidden home indicator before the first frame: asked later, the white bar
+        // showed for a moment as fullscreen opened.
+        setNeedsUpdateOfHomeIndicatorAutoHidden()
+        setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
+    }
+
+    /// The bottom edge belongs to the video: a first swipe there shows the home indicator
+    /// instead of leaving the app, as in system video players.
+    public override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge {
+        .bottom
     }
 
     public override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
@@ -795,6 +805,7 @@ private extension KinescopeFullscreenViewController {
     func hidePresenterChrome() {
         presentingViewController?.navigationController?.setNavigationBarHidden(true, animated: false)
         setNeedsStatusBarAppearanceUpdate()
+        setNeedsUpdateOfHomeIndicatorAutoHidden()
     }
 
     func setupInitialState() {
