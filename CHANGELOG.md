@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Added
+
+- Turning the phone to landscape over a page that stays upright (its controller is portrait only, as in the example app or a Flutter host) opens fullscreen with the same turn animation as the fullscreen button, onto the side the phone is turned to. Before, such a page did not open fullscreen on rotation, and a page that rotated itself showed the plain system rotation
+
 ### Fixed
 
 - Leaving fullscreen in a host that lays out its page a few frames late (Flutter, React Native): the video glided to the player's old place, then jumped to the right one. It now waits until the place stops moving (a few frames, at most about 0.4 s) before gliding back

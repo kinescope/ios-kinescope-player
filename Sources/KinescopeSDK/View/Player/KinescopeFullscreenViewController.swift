@@ -43,6 +43,8 @@ final public class KinescopeFullscreenViewController: UIViewController {
     private var onHandTurnLanded: (() -> Void)?
     var handTurnOutAngle: CGFloat?
     var isRotationDriven = false
+    /// Opened because the phone turned while the page stays upright: the turn animation runs as for the button.
+    var turnsWithPhone = false
 
     // MARK: - Init
 
@@ -63,7 +65,9 @@ final public class KinescopeFullscreenViewController: UIViewController {
 
     public override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
         if keepsPortraitForHandTurn {
-            return config.orientationMask.union(.portrait)
+            // Turned by the phone, the phone is already landscape: allowing landscape here would let
+            // the system turn the window in the middle of the animation.
+            return turnsWithPhone ? .portrait : config.orientationMask.union(.portrait)
         }
         return dismissOrientationMask ?? config.orientationMask
     }
@@ -196,6 +200,18 @@ extension KinescopeFullscreenViewController {
     private static var hidNavigationBar = false
     private(set) static var isTransitioning = false
     static var rotationDriven = false
+    /// Set by the player for the next presentation: the phone turned to landscape over a page that stays
+    /// upright. The window turns to this side with the same animation as the fullscreen button.
+    static var phoneTurnOrientation: UIInterfaceOrientation?
+
+    /// The page in this window never turns to landscape (its top controller is portrait only),
+    /// so turning the phone does not rotate the window by itself.
+    static func pageStaysUpright(in window: UIWindow?) -> Bool {
+        guard let top = topViewController(in: window) else {
+            return false
+        }
+        return top.supportedInterfaceOrientations.isDisjoint(with: .landscape)
+    }
     /// Black over the page while fullscreen comes up with a turn: the window can rotate before the fullscreen view is
     /// in it, and the page showed for a frame laid out in landscape (its sheet over the whole screen).
     private static var rotationCover: UIView?
@@ -410,7 +426,8 @@ extension KinescopeFullscreenViewController {
 
     /// Before a turn into fullscreen: the player at its full landscape size, scaled down onto its place on the page.
     func prepareHandTurnIn() -> Bool {
-        guard playerViewConfig.animatesFullscreen, !isRotationDriven, !UIDevice.current.orientation.isLandscape,
+        guard playerViewConfig.animatesFullscreen, !isRotationDriven,
+              turnsWithPhone || !UIDevice.current.orientation.isLandscape,
               Self.turnAngle(for: config.orientation) != nil,
               let frame = returnFrameInWindow, frame.width > 1, frame.height > 1, let moved = unpinPlayer() else {
             return false
@@ -567,7 +584,16 @@ extension KinescopeFullscreenViewController {
         isTransitioning = true
         let byRotation = rotationDriven
         rotationDriven = false
-        let open: (KinescopeFullscreenConfiguration) -> Void = { configuration in
+        let phoneTurn = phoneTurnOrientation
+        phoneTurnOrientation = nil
+        let open: (KinescopeFullscreenConfiguration) -> Void = { chosen in
+            // Turned by the phone: land on the side the phone is turned to.
+            var configuration = chosen
+            if let phoneTurn, chosen.orientation.isLandscape {
+                configuration = KinescopeFullscreenConfiguration(orientation: phoneTurn,
+                                                                 orientationMask: chosen.orientationMask,
+                                                                 backgroundColor: chosen.backgroundColor)
+            }
             guard let presenting = topViewController(in: source.window) ?? ForegroundWindow.topViewController else {
                 isTransitioning = false
                 return
@@ -578,6 +604,7 @@ extension KinescopeFullscreenViewController {
             playerVC.loadViewIfNeeded()
             playerVC.returnAnchor = source
             playerVC.isRotationDriven = byRotation
+            playerVC.turnsWithPhone = phoneTurn != nil
             playerVC.returnFrameInWindow = source.window.map { source.convert(source.bounds, to: $0) }
             let windowLandscape = presenting.view.window?.windowScene?.interfaceOrientation.isLandscape ?? false
             let targetLandscape = configuration.orientation.isLandscape
