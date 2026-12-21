@@ -81,6 +81,11 @@ struct WatermarkStyle: Equatable {
 /// Draws the server watermark over the picture, like the web player: `random` jumps to a random
 /// place, `stripes` repeats in diagonal rows, `display_timeout` makes it blink. Sits on the video
 /// surface, so it follows pinch-to-zoom and fullscreen. Takes no touches.
+///
+/// The text is drawn on a canvas laid exactly over the picture, not over the whole surface: while the player is
+/// resized in an animation (a turn, the way back from fullscreen) the drawn bitmap is stretched to the moving frame
+/// until it is drawn again. Over the surface it stretched unevenly and the text slid off its place on the video;
+/// over the picture it scales with the video, which keeps its shape.
 final class WatermarkView: UIView {
 
     private enum Constants {
@@ -118,15 +123,17 @@ final class WatermarkView: UIView {
     private var textShown = true
     private var position = CGPoint(x: 0.5, y: 0.5)
     private var timer: Timer?
+    private let canvas = WatermarkCanvas()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
         isOpaque = false
         backgroundColor = .clear
-        contentMode = .redraw
         isAccessibilityElement = false
         isHidden = true
+        canvas.owner = self
+        addSubview(canvas)
     }
 
     required init?(coder: NSCoder) {
@@ -144,14 +151,21 @@ final class WatermarkView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        setNeedsDisplay()
+        canvas.frame = pictureRect
     }
 
-    override func draw(_ rect: CGRect) {
+    /// The text changed (style, a jump, a blink) or the picture did (its size became known): the canvas follows.
+    override func setNeedsDisplay() {
+        super.setNeedsDisplay()
+        setNeedsLayout()
+        canvas.setNeedsDisplay()
+    }
+
+    /// Draws the text over `area`, the canvas's bounds: the picture.
+    func drawText(in area: CGRect) {
         guard let style, textShown, let context = UIGraphicsGetCurrentContext() else {
             return
         }
-        let area = pictureRect
         guard area.width > 1, area.height > 1 else {
             return
         }
@@ -166,6 +180,29 @@ final class WatermarkView: UIView {
             drawStripes(style.text, size: size, attributes: attributes, in: area, context: context)
         }
         context.restoreGState()
+    }
+}
+
+/// The surface the text is drawn on, sized to the picture by ``WatermarkView``.
+private final class WatermarkCanvas: UIView {
+
+    weak var owner: WatermarkView?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        isOpaque = false
+        backgroundColor = .clear
+        contentMode = .redraw
+        isAccessibilityElement = false
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func draw(_ rect: CGRect) {
+        owner?.drawText(in: bounds)
     }
 }
 

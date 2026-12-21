@@ -134,6 +134,10 @@ extension PlayerOverlayView: PlayerOverlayInput {
     }
 
     func set(playing: Bool) {
+        set(playing: playing, animated: contentView.alpha > 0)
+    }
+
+    func set(playing: Bool, animated: Bool) {
         // Finished playback keeps the replay glyph until the viewer starts it again.
         guard !playPauseView.isShowingReplay || playing else {
             return
@@ -142,7 +146,7 @@ extension PlayerOverlayView: PlayerOverlayInput {
             return
         }
         self.isPlaying = playing
-        playPauseView.set(playing: playing, animated: contentView.alpha > 0)
+        playPauseView.set(playing: playing, animated: animated && contentView.alpha > 0)
     }
 
     func showReplay() {
@@ -323,7 +327,9 @@ extension PlayerOverlayView: UIGestureRecognizerDelegate {
     }
 }
 
-/// Top or bottom darkening shown with the controls.
+/// Top or bottom darkening shown with the controls. The gradient is the view's own layer: a sublayer resized in
+/// `layoutSubviews` took the default implicit animation, so while a host resized the player (a sheet dragged under
+/// it) the band's edge trailed behind the view in a visible wave.
 final class ChromeGradientBand: UIView {
 
     enum Edge {
@@ -331,7 +337,10 @@ final class ChromeGradientBand: UIView {
         case bottom
     }
 
-    private let gradient = CAGradientLayer()
+    override class var layerClass: AnyClass { CAGradientLayer.self }
+
+    // swiftlint:disable:next force_cast
+    private var gradient: CAGradientLayer { layer as! CAGradientLayer }
 
     init(edge: Edge) {
         super.init(frame: .zero)
@@ -342,15 +351,9 @@ final class ChromeGradientBand: UIView {
         gradient.colors = edge == .top ? [solid, clear] : [clear, solid]
         gradient.startPoint = CGPoint(x: 0.5, y: 0)
         gradient.endPoint = CGPoint(x: 0.5, y: 1)
-        layer.addSublayer(gradient)
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        gradient.frame = bounds
     }
 }

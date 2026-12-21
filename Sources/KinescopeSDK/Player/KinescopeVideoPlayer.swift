@@ -42,6 +42,7 @@ public class KinescopeVideoPlayer: KinescopePlayer, KinescopePlayerBody, Fullscr
     public private(set) var isPlaying = false
     /// Set by play and pause. A stalled buffer must not resume a video the viewer paused.
     private(set) var wantsPlayback = false
+    private var hasPlayedToEnd = false
     /// Metadata request already running. A second play() must not start another one.
     private var isLoadingVideo = false
     /// Bumped by stop() so a request that returns afterwards cannot bind a player.
@@ -132,6 +133,7 @@ public class KinescopeVideoPlayer: KinescopePlayer, KinescopePlayerBody, Fullscr
     private var audioOnlyURL: URL?
     /// Renditions of the HLS master, for a stream without `quality_map` (live).
     private var streamAssets: [KinescopeVideoAsset] = []
+    private var resolvedRenditionsFor: String?
     private var audioOnlyTask: URLSessionDataTask?
     /// Quality "Audio" is on: the audio rendition plays and the poster replaces the picture.
     private(set) var isAudioOnly = false
@@ -155,15 +157,19 @@ public class KinescopeVideoPlayer: KinescopePlayer, KinescopePlayerBody, Fullscr
         seekBy: { [weak self] in self?.seek(by: $0) }
     ))
 
+    private var updatesSubtitlesOnly = false
+
     private(set) var video: KinescopeVideo? {
         didSet {
-            guard let video else {
+            guard !updatesSubtitlesOnly, let video else {
                 return
             }
             isLive = Self.isBroadcast(video) && strategy.player.isReadyToPlay
+            hasPlayedToEnd = false
             audioOnlyTask?.cancel()
             audioOnlyURL = nil
             streamAssets = []
+            resolvedRenditionsFor = nil
             isAudioOnly = false
             view?.setAudioOnly(false)
             audioGroup = nil
@@ -331,6 +337,8 @@ public class KinescopeVideoPlayer: KinescopePlayer, KinescopePlayerBody, Fullscr
 
     public func play() {
         wantsPlayback = true
+        hasPlayedToEnd = false
+        view?.overlay?.set(playing: true, animated: false)
         pauseOthersForAutopause()
         installLoopHandoffIfNeeded()
         if let video {
@@ -407,6 +415,9 @@ public class KinescopeVideoPlayer: KinescopePlayer, KinescopePlayerBody, Fullscr
             view.setLayout(with: .background(from: view.config))
         }
         analyticStorage.sessionInput.refreshViewId()
+        if !hasPresentedVideo, view.playerView.player !== strategy.player {
+            view.prepareForVideoChange()
+        }
         
         view.bind(playingRateProvider: PlayingRateProvider(rateSource: self),
                   videoQualityProvider: VideoQualityProvider(source: self),
@@ -416,7 +427,7 @@ public class KinescopeVideoPlayer: KinescopePlayer, KinescopePlayerBody, Fullscr
         view.delegate = self
         self.view = view
         view.overlay?.isHidden = false
-        view.overlay?.set(playing: isPlaying)
+        view.overlay?.set(playing: isPlaying || wantsPlayback, animated: false)
         view.layoutIfNeeded()
         if hasPresentedVideo {
             view.revealVideo()
@@ -540,8 +551,10 @@ public class KinescopeVideoPlayer: KinescopePlayer, KinescopePlayerBody, Fullscr
 
         savedTime = strategy.player.currentTime()
 
+        var boundNewItem = false
         if let item = quality.makeItem(with: drmHandler) {
             strategy.bind(item: item)
+            boundNewItem = true
         }
 
         guard let item = strategy.player.currentItem else {
@@ -552,7 +565,7 @@ public class KinescopeVideoPlayer: KinescopePlayer, KinescopePlayerBody, Fullscr
         applyMaximumVideoHeight(to: item)
         // A ceiling alone leaves the player on the variant it already buffered.
         let time = strategy.player.currentTime()
-        if time.isValid, time.seconds.isFinite {
+        if !boundNewItem, time.isValid, time.seconds.isFinite {
             strategy.player.seek(to: time, toleranceBefore: Constants.seekTolerance, toleranceAfter: Constants.seekTolerance)
         }
     }
@@ -745,7 +758,6 @@ private extension KinescopeVideoPlayer {
                 self.applySubtitlesRequest()
                 self.applyStartTime(to: video)
                 self.focusViewIfNeeded()
-                self.resolveAudioOnlyURL(for: video)
                 self.delegate?.playerDidLoadVideo(error: nil)
                 guard self.wantsPlayback else {
                     return
@@ -965,6 +977,10 @@ private extension KinescopeVideoPlayer {
                 performSeek(to: seconds)
             }
             isLive = Self.isBroadcast(video) && strategy.player.isReadyToPlay
+            if resolvedRenditionsFor != video.id {
+                resolvedRenditionsFor = video.id
+                resolveAudioOnlyURL(for: video)
+            }
             self.$playRepeater.reset()
             updateNowPlaying()
             updateChapters()
@@ -1198,7 +1214,9 @@ private extension KinescopeVideoPlayer {
         if interfaceLandscape && device.isLandscape && !isFullScreen
             && rotateEnterArmed && !isPortraitContent {
             exitFullscreenOnPortrait = true
+            KinescopeFullscreenViewController.rotationDriven = true
             didPresentFullscreen(from: view)
+            KinescopeFullscreenViewController.rotationDriven = false
             return
         }
 
@@ -1221,7 +1239,9 @@ private extension KinescopeVideoPlayer {
                   !KinescopeFullscreenViewController.isTransitioning else {
                 return
             }
+            KinescopeFullscreenViewController.rotationDriven = true
             self.didPresentFullscreen(from: view)
+            KinescopeFullscreenViewController.rotationDriven = false
         }
         portraitExit = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
@@ -1300,6 +1320,7 @@ private extension KinescopeVideoPlayer {
 
         guard isLoopEnabled, !strategy.isLooping else {
             if !strategy.isLooping {
+                hasPlayedToEnd = true
                 view?.showReplay()
             }
             return
@@ -1320,12 +1341,14 @@ private extension KinescopeVideoPlayer {
         Kinescope.shared.logger?.log(error: error, level: KinescopeLoggerLevel.player)
     }
 
-    func restoreView() {
+    func restoreView(revealsControls: Bool = true) {
         view?.suppressControlReveal = true
-        if view?.holdsControlReveal != true {
+        if revealsControls || hasPlayedToEnd, view?.holdsControlReveal != true {
             view?.revealControls(autoHide: isPlaying)
         }
-        wantsPlayback ? play() : pause()
+        if !hasPlayedToEnd {
+            wantsPlayback ? play() : pause()
+        }
         view?.suppressControlReveal = false
     }
 
@@ -1458,17 +1481,19 @@ extension KinescopeVideoPlayer: KinescopePlayerViewDelegate {
             return
         }
         if KinescopeFullscreenViewController.isPresented {
+            guard KinescopeFullscreenViewController.canDismiss else {
+                return
+            }
             exitFullscreenOnPortrait = false
             portraitExit?.cancel()
             portraitExit = nil
             isOverlayed = view.overlay?.isSelected ?? false
-            detach(view: view)
-            
+
             isFullScreenModeActive = false
             rotateEnterArmed = UIDevice.current.orientation.isPortrait
             analytic?.send(event: .exitfullscreen)
 
-            KinescopeFullscreenViewController.dismiss { [weak self] in
+            let started = KinescopeFullscreenViewController.dismiss { [weak self] in
                 guard let self else {
                     return
                 }
@@ -1477,8 +1502,21 @@ extension KinescopeVideoPlayer: KinescopePlayerViewDelegate {
                     return
                 }
 
-                self.attach(view: miniView)
-                self.restoreView()
+                if self.view === miniView, miniView.playerView.player === self.strategy.player {
+                    miniView.controlPanel?.set(fullscreenOn: false)
+                    self.applyChromeState(to: miniView)
+                    self.updateTimeline()
+                } else {
+                    self.attach(view: miniView)
+                }
+                self.restoreView(revealsControls: false)
+                if KinescopeFullscreenViewController.lostInlineContainer {
+                    KinescopeFullscreenViewController.lostInlineContainer = false
+                    self.delegate?.player(lostInlineContainerOf: miniView)
+                }
+            }
+            if !started {
+                isFullScreenModeActive = true
             }
         } else {
             miniView = view
@@ -1502,7 +1540,7 @@ extension KinescopeVideoPlayer: KinescopePlayerViewDelegate {
                 let host = self.view ?? view
                 host.overlay?.set(title: video.title, subtitle: video.description)
                 host.stopLoader(withPreview: strategy.player.isReadyToPlay)
-                restoreView()
+                restoreView(revealsControls: false)
                 delegate?.playerDidEnterFullscreen()
             }
         }
@@ -1707,6 +1745,14 @@ extension KinescopeVideoPlayer: KinescopePlayerViewDelegate {
         self.subtitleStyle = subtitleStyle
         view?.subtitleStyle = subtitleStyle
         view?.subtitleOverlay?.apply(subtitleStyle)
+    }
+
+    func didChangeCaptionSearch(isOpen: Bool) {
+        if isOpen {
+            delegate?.playerDidOpenCaptionSearch()
+        } else {
+            delegate?.playerDidCloseCaptionSearch()
+        }
     }
 
 }
@@ -2130,15 +2176,55 @@ public extension KinescopeVideoPlayer {
         didSelect(subtitles: "")
     }
 
+    func reloadSubtitles(completion: ((Result<[String], KinescopeInspectError>) -> Void)? = nil) {
+        guard video != nil else {
+            completion?(.failure(.notFound))
+            return
+        }
+        let generation = loadGeneration
+        let videoId = config.videoId
+        dependencies.inspector.video(
+            id: videoId,
+            drmAuthToken: config.drmAuthToken,
+            onSuccess: { [weak self] fresh in
+                DispatchQueue.main.async {
+                    guard let self, generation == self.loadGeneration, self.video?.id == fresh.id else {
+                        return
+                    }
+                    self.applyReloadedSubtitles(fresh.subtitles)
+                    completion?(.success(self.subtitleTitles))
+                }
+            },
+            onError: { error in
+                Kinescope.shared.logger?.log(error: error, level: KinescopeLoggerLevel.network)
+                DispatchQueue.main.async {
+                    completion?(.failure(error))
+                }
+            })
+    }
+
 }
 
 extension KinescopeVideoPlayer {
+
+    func applyReloadedSubtitles(_ subtitles: [KinescopeVideoSubtitle]?) {
+        updatesSubtitlesOnly = true
+        video?.subtitles = subtitles
+        updatesSubtitlesOnly = false
+        guard let video else {
+            return
+        }
+        view?.set(options: makePlayerOptions(from: video))
+        if let current = currentSubtitles {
+            didSelect(subtitles: video.hasSubtitle(with: current) ? current : "")
+        }
+        applySubtitlesRequest()
+    }
 
     func applySubtitlesRequest() {
         guard let request = subtitlesRequest, let video else {
             return
         }
-        subtitlesRequest = nil
         let tracks = video.subtitles ?? []
         let picked: KinescopeVideoSubtitle?
         switch request {
@@ -2151,10 +2237,11 @@ extension KinescopeVideoPlayer {
                 ?? tracks.first
         }
         guard let picked else {
-            Kinescope.shared.logger?.log(message: "Video has no subtitles",
+            Kinescope.shared.logger?.log(message: "Video has no subtitles yet",
                                          level: KinescopeLoggerLevel.player)
             return
         }
+        subtitlesRequest = nil
         didSelect(subtitles: picked.title)
     }
 

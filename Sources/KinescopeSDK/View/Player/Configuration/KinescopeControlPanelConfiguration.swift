@@ -20,6 +20,8 @@ public struct KinescopeControlPanelConfiguration {
     let optionsMenu: KinescopePlayerOptionsConfiguration
     let showsTimeline: Bool
     let showsTimeIndicator: Bool
+    /// Seconds after which the buttons opened with "…" fold back when nobody uses them. `nil` keeps them open.
+    let optionsCollapseTimeout: TimeInterval?
 
     /// - parameter tintColor: Tint Color of buttons and controls
     /// - parameter backgroundColor: Background color of panel
@@ -42,7 +44,8 @@ public struct KinescopeControlPanelConfiguration {
                 timeline: KinescopePlayerTimelineConfiguration,
                 optionsMenu: KinescopePlayerOptionsConfiguration,
                 showsTimeline: Bool = true,
-                showsTimeIndicator: Bool = true) {
+                showsTimeIndicator: Bool = true,
+                optionsCollapseTimeout: TimeInterval? = 5) {
         self.tintColor = tintColor
         self.backgroundColor = backgroundColor
         self.preferedHeight = preferedHeight
@@ -53,6 +56,7 @@ public struct KinescopeControlPanelConfiguration {
         self.optionsMenu = optionsMenu
         self.showsTimeline = showsTimeline
         self.showsTimeIndicator = showsTimeIndicator
+        self.optionsCollapseTimeout = optionsCollapseTimeout
     }
 }
 
@@ -90,6 +94,7 @@ public class KinescopeControlPanelConfigurationBuilder {
     private var optionsMenu: KinescopePlayerOptionsConfiguration
     private var showsTimeline: Bool
     private var showsTimeIndicator: Bool
+    private var optionsCollapseTimeout: TimeInterval?
 
     public init(configuration: KinescopeControlPanelConfiguration = .default) {
         self.tintColor = configuration.tintColor
@@ -102,6 +107,7 @@ public class KinescopeControlPanelConfigurationBuilder {
         self.optionsMenu = configuration.optionsMenu
         self.showsTimeline = configuration.showsTimeline
         self.showsTimeIndicator = configuration.showsTimeIndicator
+        self.optionsCollapseTimeout = configuration.optionsCollapseTimeout
     }
 
     public func setTintColor(_ color: UIColor) -> Self {
@@ -156,6 +162,13 @@ public class KinescopeControlPanelConfigurationBuilder {
         return self
     }
 
+    /// Seconds after which the buttons opened with "…" fold back when nobody uses them. 5 by default,
+    /// `nil` keeps them open until "…" is tapped again. An open settings page holds them open.
+    public func setOptionsCollapseTimeout(_ timeout: TimeInterval?) -> Self {
+        self.optionsCollapseTimeout = timeout
+        return self
+    }
+
     public func build() -> KinescopeControlPanelConfiguration {
         return .init(tintColor: tintColor,
                      backgroundColor: backgroundColor,
@@ -166,6 +179,7 @@ public class KinescopeControlPanelConfigurationBuilder {
                      timeline: timeline,
                      optionsMenu: optionsMenu,
                      showsTimeline: showsTimeline,
-                     showsTimeIndicator: showsTimeIndicator)
+                     showsTimeIndicator: showsTimeIndicator,
+                     optionsCollapseTimeout: optionsCollapseTimeout)
     }
 }

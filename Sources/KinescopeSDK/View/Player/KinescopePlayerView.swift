@@ -52,6 +52,10 @@ public class KinescopePlayerView: UIView {
     private var scrubHint: ScrubHintBar?
     /// Video surface stays covered until playback has actually started.
     private(set) var isVideoPresented = false
+    private var hasShownVideo = false
+    private var suppressesPoster = false
+    private var pipPossibleObservation: NSKeyValueObservation?
+    private var optionsCollapseWork: DispatchWorkItem?
     /// Live broadcast has not started: keep the awaiting cover up instead of a black frame.
     private(set) var keepsLiveCover = false
     /// While the screen is rotating into or out of fullscreen, playback status must not pop the seek bar back in.
@@ -188,6 +192,7 @@ public class KinescopePlayerView: UIView {
     /// Full-frame stand-in while a live broadcast has not started.
     func showLiveAwaitingCover() {
         keepsLiveCover = true
+        suppressesPoster = false
         isVideoPresented = false
         previewView.accessibilityIdentifier = "liveAwaitingCover"
         previewView.contentMode = .scaleAspectFill
@@ -201,8 +206,24 @@ public class KinescopePlayerView: UIView {
     }
 
     /// Drops the poster and shows the player layer. Called on the first `.playing` status.
+    func prepareForVideoChange() {
+        guard hasShownVideo else {
+            return
+        }
+        isVideoPresented = false
+        suppressesPoster = !config.showsPosterOnVideoChange
+        if suppressesPoster {
+            previewView.image = nil
+            previewView.accessibilityIdentifier = nil
+        }
+        previewView.isHidden = false
+        playerView?.isHidden = true
+    }
+
     func revealVideo() {
         keepsLiveCover = false
+        suppressesPoster = false
+        hasShownVideo = true
         isVideoPresented = true
         previewView.isHidden = true
         playerView?.isHidden = false
@@ -300,6 +321,7 @@ public class KinescopePlayerView: UIView {
                     revealControls(autoHide: true)
                 } else {
                     panel.isHidden = false
+                    armAutoHide()
                 }
             }
             progressView.showVideoProgress(isLoading: false)
@@ -391,6 +413,17 @@ public class KinescopePlayerView: UIView {
     }
 
     func set(preview: String?) {
+        guard !suppressesPoster else {
+            return
+        }
+        guard config.showsPoster else {
+            previewView.image = nil
+            previewView.accessibilityIdentifier = nil
+            if !isVideoPresented {
+                previewView.isHidden = false
+            }
+            return
+        }
         if let preview, let url = URL(string: preview), url.isFileURL,
            let image = UIImage(contentsOfFile: url.path) {
             previewView.accessibilityIdentifier = preview
@@ -577,7 +610,12 @@ private extension KinescopePlayerView {
         scaleController?.invalidate()
         scaleController = nil
         playlistSheet = nil
+        let searchWasOpen = captionsSearch.map { $0.superview != nil && !$0.isHidden } ?? false
+        captionsSearch?.removeFromSuperview()
         captionsSearch = nil
+        if searchWasOpen {
+            delegate?.didChangeCaptionSearch(isOpen: false)
+        }
         subviews.forEach {
             $0.removeFromSuperview()
         }
@@ -706,13 +744,23 @@ private extension KinescopePlayerView {
             view.onSeek = { [weak self] seconds in
                 self?.delegate?.didSeek(toTime: seconds)
             }
-            addSubview(view)
-            stretch(view: view)
+            // Closed, it leaves the player: nothing hidden stays over the video.
+            view.onDismiss = { [weak self, weak view] in
+                view?.removeFromSuperview()
+                self?.delegate?.didChangeCaptionSearch(isOpen: false)
+            }
             captionsSearch = view
             return view
         }()
+        // Over the player's own frame, inline and fullscreen alike: the rest of the screen stays usable.
+        if search.superview !== self {
+            search.removeFromSuperview()
+            addSubview(search)
+            stretch(view: search)
+        }
         bringSubviewToFront(search)
         search.show(cues: subtitleCues, time: playbackTime)
+        delegate?.didChangeCaptionSearch(isOpen: true)
     }
 
     func showPlaylist() {
@@ -738,6 +786,50 @@ private extension KinescopePlayerView {
         stretch(view: view)
         playlistSheet = view
         return view
+    }
+
+    func togglePictureInPicture() {
+        guard let pip = pipController else {
+            Kinescope.shared.logger?.log(message: "PiP: off in the layout (setPictureInPicture(false))",
+                                         level: KinescopeLoggerLevel.player)
+            return
+        }
+        if pip.isPictureInPictureActive {
+            pip.stopPictureInPicture()
+            return
+        }
+        if pip.isPictureInPicturePossible {
+            pip.startPictureInPicture()
+            return
+        }
+        let layer = playerView.playerLayer
+        Kinescope.shared.logger?.log(message: "PiP: not possible yet (player: \(layer.player != nil), "
+                                        + "readyForDisplay: \(layer.isReadyForDisplay), "
+                                        + "window: \(window != nil), hidden: \(playerView.isHidden)). Rebuilding",
+                                     level: KinescopeLoggerLevel.player)
+        let delegate = pip.delegate
+        guard let fresh = AVPictureInPictureController(playerLayer: layer) else {
+            return
+        }
+        fresh.delegate = delegate
+        pipController = fresh
+        pipPossibleObservation = fresh.observe(\.isPictureInPicturePossible, options: [.initial, .new]) { [weak self] controller, _ in
+            guard controller.isPictureInPicturePossible else {
+                return
+            }
+            DispatchQueue.main.async {
+                self?.pipPossibleObservation = nil
+                controller.startPictureInPicture()
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let self, self.pipPossibleObservation != nil else {
+                return
+            }
+            self.pipPossibleObservation = nil
+            Kinescope.shared.logger?.log(message: "PiP: still not possible after 3 s",
+                                         level: KinescopeLoggerLevel.player)
+        }
     }
 
     func configurePip() {
@@ -1088,7 +1180,13 @@ private extension KinescopePlayerView {
         let sideMenu = SideMenu(config: config.sideMenu, model: model)
         sideMenu.delegate = self
         sideMenuCoordinator.present(view: sideMenu, in: self, animated: true)
-        showOverlay(false)
+        cancelOptionsCollapse()
+        if controlPanel?.expanded == true {
+            overlay?.isSelected = false
+            overlayDebouncer.handler = { }
+        } else {
+            showOverlay(false)
+        }
         showShadow()
     }
 
@@ -1104,6 +1202,40 @@ private extension KinescopePlayerView {
             return
         }
         shadowOverlay.hideAnimated(with: { shadowOverlay.isHidden = false })
+    }
+
+    func scheduleOptionsCollapse() {
+        cancelOptionsCollapse()
+        guard let timeout = config.controlPanel?.optionsCollapseTimeout, timeout > 0 else {
+            return
+        }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.controlPanel?.expanded == true,
+                  self.sideMenuCoordinator.menus(anchoredTo: self).isEmpty else {
+                return
+            }
+            self.optionsCollapseWork = nil
+            self.controlPanel?.expanded = false
+            if self.requestedPlaying != false, self.overlay?.isSelected == true {
+                self.armAutoHide()
+            }
+        }
+        optionsCollapseWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: work)
+    }
+
+    func cancelOptionsCollapse() {
+        optionsCollapseWork?.cancel()
+        optionsCollapseWork = nil
+    }
+
+    func armAutoHide() {
+        guard config.controlPanel?.hideOnPlayTimeout != nil,
+              sideMenuCoordinator.menus(anchoredTo: self).isEmpty else {
+            return
+        }
+        addDebouncerHandler()
+        overlayDebouncer.renewInterval()
     }
 
     func addDebouncerHandler() {
@@ -1194,6 +1326,16 @@ extension KinescopePlayerView: PlayerControlOutput {
     func didSelect(option: KinescopePlayerOption) {
         overlayDebouncer.renewInterval()
         switch option {
+        case .more:
+            if controlPanel?.expanded == true {
+                overlayDebouncer.handler = { }
+                scheduleOptionsCollapse()
+            } else {
+                cancelOptionsCollapse()
+                if requestedPlaying != false, overlay?.isSelected == true {
+                    armAutoHide()
+                }
+            }
         case .fullscreen:
             overlayDebouncer.handler = { }
             delegate?.didPresentFullscreen(from: self)
@@ -1256,8 +1398,7 @@ extension KinescopePlayerView: PlayerControlOutput {
                 openCaptionSearch()
             }
         case .pip:
-            let isPipActive = pipController?.isPictureInPictureActive ?? false
-            isPipActive ? pipController?.stopPictureInPicture() : pipController?.startPictureInPicture()
+            togglePictureInPicture()
         case .custom(let id, _):
             delegate?.didSelect(option: id, optionView: controlPanel?.getCustomOptionView(by: id) ?? self)
         default:
@@ -1291,6 +1432,9 @@ extension KinescopePlayerView: PlayerControlOutput {
 extension KinescopePlayerView: SideMenuDelegate {
 
     func sideMenuWillBeDismissed(_ sideMenu: SideMenu, withRoot: Bool) {
+        if withRoot, controlPanel?.expanded == true {
+            scheduleOptionsCollapse()
+        }
         if withRoot {
             hideShadow()
             // Drop the pages underneath first. Animating them too slides the
@@ -1423,7 +1567,11 @@ private final class ScrubHintBar: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        // Without the implicit animation, or the gradient trails the bar while the player is resized.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         gradient.frame = bounds
+        CATransaction.commit()
     }
 
     func show() {

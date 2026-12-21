@@ -26,7 +26,7 @@ platform :ios, '15.0'
 use_frameworks!
 
 target 'YourApp' do
-  pod 'KinescopeSDK', :git => 'https://github.com/kinescope/ios-kinescope-player.git', :tag => '1.0.6'
+  pod 'KinescopeSDK', :git => 'https://github.com/kinescope/ios-kinescope-player.git', :tag => '1.0.7'
 end
 ```
 
@@ -54,7 +54,7 @@ end
 
 ## Swift Package Manager
 
-In Xcode, add the package `https://github.com/kinescope/ios-kinescope-player.git` with `Exact Version` `1.0.6`, then add one product to the app target:
+In Xcode, add the package `https://github.com/kinescope/ios-kinescope-player.git` with `Exact Version` `1.0.7`, then add one product to the app target:
 
 - `KinescopeSDK` for the player only
 - `KinescopeShorts` for the Shorts feed. The player comes with it, so do not add `KinescopeSDK` as well: the player would be linked twice
@@ -62,7 +62,7 @@ In Xcode, add the package `https://github.com/kinescope/ios-kinescope-player.git
 In `Package.swift` of your own package:
 
 ```swift
-.package(url: "https://github.com/kinescope/ios-kinescope-player.git", exact: "1.0.6"),
+.package(url: "https://github.com/kinescope/ios-kinescope-player.git", exact: "1.0.7"),
 
 // player only
 .product(name: "KinescopeSDK", package: "ios-kinescope-player"),
@@ -81,7 +81,7 @@ React Native 0.75+ can attach a Swift package to a pod with `spm_dependency`. Po
 ```ruby
 spm_dependency(s,
   url: "https://github.com/kinescope/ios-kinescope-player.git",
-  requirement: { kind: "exactVersion", version: "1.0.6" },
+  requirement: { kind: "exactVersion", version: "1.0.7" },
   products: ["KinescopeSDKStatic"])   # or KinescopeShortsStatic for the Shorts feed
 ```
 
@@ -100,6 +100,8 @@ Kinescope.shared.setConfig(KinescopeConfig(apiKey: "<Kinescope API token>"))
 A public video plays without an API key. The key is required for `KinescopeApiHelper.videos` and for creating player templates.
 
 `KinescopeConfig` also takes `endpoint` (host for `{videoId}.json`, `baseUrl` in the web embed), `referer` (for domain restrictions set in Kinescope), and `userAgent` (`User-Agent` for metadata, stream, and subtitle requests). Keep the app's own name in `userAgent`: the server picks the DRM by it, and a value that looks like Safari 18 on macOS turns `free` protection into `commercial`.
+
+Picture in Picture needs the Background Modes capability with Audio, AirPlay, and Picture in Picture (`UIBackgroundModes` → `audio`) and the `.playback` audio session category. See [Picture in Picture](picture-in-picture.md#background-mode).
 
 ## Logger
 

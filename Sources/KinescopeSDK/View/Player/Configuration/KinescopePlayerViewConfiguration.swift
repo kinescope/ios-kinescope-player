@@ -36,6 +36,14 @@ public struct KinescopePlayerViewConfiguration {
     let liveAwaitingCover: UIImage?
     /// Clear backdrop behind the picture and the poster instead of black.
     let transparentBackground: Bool
+    /// Fullscreen animates: the video grows from its place on the page into fullscreen and shrinks back on the way
+    /// out; after a turn it glides back to the page. `false` switches at once, without either.
+    let animatesFullscreen: Bool
+    /// When a view that already showed a video gets the next one: `true` shows the poster of the new video
+    /// while it loads, `false` keeps the view black until its first frame.
+    let showsPosterOnVideoChange: Bool
+    /// `false`: no poster at all, neither the video's own nor the default one. The view stays black until the picture.
+    let showsPoster: Bool
     
     /// - parameter gravity: `AVLayerVideoGravity` value defines how the video is displayed within a layer’s bounds rectangle
     /// - parameter previewService: Implementation of service to load posters into imageView. Set `nil` to disable previews.
@@ -56,6 +64,7 @@ public struct KinescopePlayerViewConfiguration {
     /// - parameter liveAwaitingCover: Your own cover while a live broadcast has not started.
     /// `nil` uses the built-in one.
     /// - parameter transparentBackground: Clear backdrop instead of black, like `transparent` in the web player embed.
+    /// - parameter animatesFullscreen: Animate entering and leaving fullscreen.
     public init(gravity: AVLayerVideoGravity,
                 previewService: PreviewService?,
                 activityIndicator: KinescopeActivityIndicator,
@@ -70,7 +79,10 @@ public struct KinescopePlayerViewConfiguration {
                 showsDefaultPoster: Bool = true,
                 defaultPoster: UIImage? = nil,
                 liveAwaitingCover: UIImage? = nil,
-                transparentBackground: Bool = false) {
+                transparentBackground: Bool = false,
+                animatesFullscreen: Bool = true,
+                showsPosterOnVideoChange: Bool = false,
+                showsPoster: Bool = true) {
         self.gravity = gravity
         self.previewService = previewService
         self.activityIndicator = activityIndicator
@@ -86,6 +98,9 @@ public struct KinescopePlayerViewConfiguration {
         self.defaultPoster = defaultPoster
         self.liveAwaitingCover = liveAwaitingCover
         self.transparentBackground = transparentBackground
+        self.animatesFullscreen = animatesFullscreen
+        self.showsPosterOnVideoChange = showsPosterOnVideoChange
+        self.showsPoster = showsPoster
     }
     
 }
@@ -113,7 +128,10 @@ public extension KinescopePlayerViewConfiguration {
         showsDefaultPoster: true,
         defaultPoster: nil,
         liveAwaitingCover: nil,
-        transparentBackground: false
+        transparentBackground: false,
+        animatesFullscreen: true,
+        showsPosterOnVideoChange: false,
+        showsPoster: true
     )
 
     /// Background video, like `background` in the web player embed: the picture only,
@@ -168,6 +186,9 @@ public class KinescopePlayerViewConfigurationBuilder {
     private var defaultPoster: UIImage?
     private var liveAwaitingCover: UIImage?
     private var transparentBackground: Bool
+    private var animatesFullscreen: Bool
+    private var showsPosterOnVideoChange: Bool
+    private var showsPoster: Bool
     
     public init(configuration: KinescopePlayerViewConfiguration = .default) {
         self.gravity = configuration.gravity
@@ -185,6 +206,9 @@ public class KinescopePlayerViewConfigurationBuilder {
         self.defaultPoster = configuration.defaultPoster
         self.liveAwaitingCover = configuration.liveAwaitingCover
         self.transparentBackground = configuration.transparentBackground
+        self.animatesFullscreen = configuration.animatesFullscreen
+        self.showsPosterOnVideoChange = configuration.showsPosterOnVideoChange
+        self.showsPoster = configuration.showsPoster
     }
     
     public func setGravity(_ gravity: AVLayerVideoGravity) -> Self {
@@ -267,6 +291,27 @@ public class KinescopePlayerViewConfigurationBuilder {
         return self
     }
 
+    /// Animate fullscreen: the video grows from its place on the page and shrinks back on the way out.
+    /// `true` by default. `false` switches at once.
+    public func setAnimatesFullscreen(_ animates: Bool) -> Self {
+        animatesFullscreen = animates
+        return self
+    }
+
+    /// When a view that already showed a video gets the next one: `true` shows the poster of the new video
+    /// while it loads, `false` (default) keeps the view black until its first frame.
+    public func setShowsPosterOnVideoChange(_ shows: Bool) -> Self {
+        showsPosterOnVideoChange = shows
+        return self
+    }
+
+    /// `false` shows no poster at all: neither the video's own nor the default one,
+    /// and the view stays black until the picture. `true` by default.
+    public func setShowsPoster(_ shows: Bool) -> Self {
+        showsPoster = shows
+        return self
+    }
+
     public func setAnnounceSnack(_ announceSnack: KinescopeAnnounceConfiguration) -> Self {
         self.announceSnack = announceSnack
         return self
@@ -288,7 +333,10 @@ public class KinescopePlayerViewConfigurationBuilder {
             showsDefaultPoster: showsDefaultPoster,
             defaultPoster: defaultPoster,
             liveAwaitingCover: liveAwaitingCover,
-            transparentBackground: transparentBackground
+            transparentBackground: transparentBackground,
+            animatesFullscreen: animatesFullscreen,
+            showsPosterOnVideoChange: showsPosterOnVideoChange,
+            showsPoster: showsPoster
         )
     }
 }

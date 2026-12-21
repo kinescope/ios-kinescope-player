@@ -1,6 +1,6 @@
 import UIKit
 
-/// Full-player caption list. Choosing a line seeks and keeps the list open, with that line highlighted.
+/// Caption list over the player's frame. Choosing a line seeks and keeps the list open, with that line highlighted.
 final class CaptionsSearchView: UIView {
 
     var onSeek: ((TimeInterval) -> Void)?
@@ -26,6 +26,8 @@ final class CaptionsSearchView: UIView {
         super.init(frame: frame)
         isHidden = true
         backgroundColor = UIColor.black.withAlphaComponent(0.96)
+        // Inline the player is short: the list scrolls inside its frame instead of spilling over the page.
+        clipsToBounds = true
 
         let input = UIView()
         input.backgroundColor = UIColor.white.withAlphaComponent(0.16)

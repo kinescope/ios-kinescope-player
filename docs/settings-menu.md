@@ -31,7 +31,7 @@ From code: `player.availableQualities` lists the same choices (`auto`, rendition
 
 ## Speed and scale
 
-Speed values come from `KinescopePlayingRate`.
+Speed values come from `KinescopePlayingRate`. From code: `player.setSpeed(_:)` sets the speed (`0` pauses) and `player.playbackSpeed` reads it. A speed that is not one of the rows shows as Normal in the menu.
 
 The scale row's nested actions are **− 3%**, **+ 3%**, and **100%**. Pinch on the video goes from 1× to 5× and pans inside the player frame; the badge (for example `2x`) resets the scale. The percent on the disclosure row updates immediately.
 

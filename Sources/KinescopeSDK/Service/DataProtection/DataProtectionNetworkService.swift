@@ -16,6 +16,9 @@ final class DataProtectionNetworkService: DataProtectionService {
     private let executionQueue = DispatchQueue.global(qos: .utility)
     private let errorQueue = DispatchQueue.main
 
+    private static var certificates: [URL: Data] = [:]
+    private static let certificatesLock = NSLock()
+
     // MARK: - Lifecycle
 
     init(transport: Transport) {
@@ -34,12 +37,25 @@ final class DataProtectionNetworkService: DataProtectionService {
             return
         }
 
+        Self.certificatesLock.lock()
+        let cached = Self.certificates[url]
+        Self.certificatesLock.unlock()
+        if let cached {
+            executionQueue.async {
+                completion(.success(cached))
+            }
+            return
+        }
+
         executionQueue.async { [weak self] in
             guard let self else {
                 return
             }
             do {
                 let data = try Data(contentsOf: url)
+                Self.certificatesLock.lock()
+                Self.certificates[url] = data
+                Self.certificatesLock.unlock()
                 completion(.success(data))
             } catch let error {
                 errorQueue.async {

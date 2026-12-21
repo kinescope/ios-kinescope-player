@@ -1,3 +1,33 @@
+## 1.0.7
+
+### Added
+
+- `reloadSubtitles(completion:)`: updates the subtitle list without restarting the video
+- `setShowsPoster(_:)` and `setShowsPosterOnVideoChange(_:)` in the player layout: turn the poster off, or show it while the next video loads
+- `setAnimatesFullscreen(_:)` in the player layout: `false` switches fullscreen without animation
+- `setOptionsCollapseTimeout(_:)` in the control panel: the buttons behind "…" fold back after 5 seconds without a tap, `nil` keeps them open
+- `player(lostInlineContainerOf:)`, `playerDidOpenCaptionSearch()` and `playerDidCloseCaptionSearch()` delegate calls
+
+### Changed
+
+- Fullscreen animates: the video grows from its place on the page and shrinks back, turning a quarter for a landscape video. The controls stay hidden until a tap
+- Fullscreen is presented over the app's screens: a SwiftUI `NavigationStack` keeps its path
+- Subtitle track names are in the device language
+- Caption text scales with the player's size; in fullscreen it is larger and its lines run across the screen
+- The next video in the same view stays black until its first frame
+
+### Fixed
+
+- The buttons behind "…" no longer fold back on their own while you pick one, and stay open after a menu opened from them
+- No black flash or crash on leaving fullscreen
+- Turning the phone on a screen that rotates no longer breaks the fullscreen picture
+- The replay button stays after fullscreen opens or closes at the end of a video
+- The controls hide by themselves when playback starts from code
+- No play/pause morph when switching videos
+- Faster video start; the FairPlay certificate is fetched once per app run
+- A malformed subtitle track no longer drops the whole list
+- Control gradients, the "…" buttons and the watermark follow the player while it is resized
+
 ## 1.0.6
 
 - Static products `KinescopeSDKStatic` and `KinescopeShortsStatic` in `Package.swift`, for hosts that link the SDK into a static library, such as a React Native pod with `spm_dependency`. The dynamic products are unchanged

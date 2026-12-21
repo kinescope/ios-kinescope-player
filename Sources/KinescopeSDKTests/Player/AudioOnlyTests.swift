@@ -102,3 +102,21 @@ final class WeakDelegateListTests: XCTestCase {
     }
 
 }
+
+final class SubtitleTitleTests: XCTestCase {
+
+    func testLanguageNamedInDeviceLanguage() {
+        let russian = Locale(identifier: "ru")
+        XCTAssertEqual(KinescopeVideoSubtitle.title(for: "en", in: russian), "Английский")
+        XCTAssertEqual(KinescopeVideoSubtitle.title(for: "ru", in: russian), "Русский")
+
+        let english = Locale(identifier: "en")
+        XCTAssertEqual(KinescopeVideoSubtitle.title(for: "en", in: english), "English")
+        XCTAssertEqual(KinescopeVideoSubtitle.title(for: "ru", in: english), "Russian")
+    }
+
+    func testUnknownCodeStaysAsIs() {
+        XCTAssertFalse(KinescopeVideoSubtitle.title(for: "zz", in: Locale(identifier: "en")).isEmpty)
+    }
+
+}

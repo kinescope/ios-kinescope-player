@@ -36,7 +36,38 @@ Pinch scales the picture from 1× to 5×. The frame clips the image, so the scal
 
 ## First frame of chrome
 
-When playback starts, the center button, title, gradients, and seek bar are shown together. They hide on the usual timer. While a finger is on the seek bar, the center play button is hidden and comes back when the finger lifts.
+When playback starts, the center button, title, gradients, and seek bar are shown together. They hide on the usual timer, also when playback starts from code (`play()`, autoplay, the next video). While a finger is on the seek bar, the center play button is hidden and comes back when the finger lifts.
+
+The timer is `hideOnPlayTimeout` of the control panel, 3 seconds by default. It hides the top overlay (title, center play/pause) and the bottom panel together; there is no separate timer for the top overlay. The controls stay while the video is paused or a settings page is open.
+
+The buttons opened with "…" fold back on their own after `optionsCollapseTimeout` seconds without a tap, 5 by default. A settings page opened from them holds them open, and the countdown starts again when it closes. `nil` keeps them open until "…" is tapped again:
+
+```swift
+let panel = KinescopeControlPanelConfiguration.builder()
+    .setOptionsCollapseTimeout(8)
+    .build()
+```
+
+```swift
+playerView.setLayout(with: .builder()
+    .setControlPanel(KinescopeControlPanelConfiguration.builder()
+        .setHideOnPlayTimeout(5)
+        .build())
+    .build())
+```
+
+With `setHideOnPlayTimeout(nil)` the bottom panel stays until a tap, but the top overlay still hides on its own after the overlay's `duration` (3 seconds by default):
+
+```swift
+playerView.setLayout(with: .builder()
+    .setControlPanel(KinescopeControlPanelConfiguration.builder()
+        .setHideOnPlayTimeout(nil)
+        .build())
+    .setOverlay(KinescopePlayerOverlayConfiguration.builder()
+        .setDuration(6)
+        .build())
+    .build())
+```
 
 ## Live
 

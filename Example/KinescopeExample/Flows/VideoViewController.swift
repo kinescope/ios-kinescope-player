@@ -14,6 +14,7 @@ final class VideoViewController: UIViewController {
     var videoId: String = ""
     var uiEnabled: Bool = true
     var demoPlaylist: [KinescopePlaylistItem] = []
+    var showsSubtitles = false
     /// When set, video is played from this local URL (offline/downloaded playback, including DRM).
     var localVideoURL: URL?
     private var didInstallChrome = false
@@ -67,13 +68,16 @@ final class VideoViewController: UIViewController {
 
     private func installChrome() {
         if uiEnabled {
-            playerView.setLayout(with: .default)
+            playerView.setLayout(with: .builder()
+                .setShowsPosterOnVideoChange(true)
+                .build())
         } else {
             playerView.setLayout(with: .builder()
                 .setGravity(.resizeAspect)
                 .setOverlay(nil)
                 .setControlPanel(nil)
                 .setShadowOverlay(nil)
+                .setShowsPosterOnVideoChange(true)
                 .build()
             )
         }
@@ -93,6 +97,9 @@ final class VideoViewController: UIViewController {
         player?.attach(view: playerView)
         if let player = player as? KinescopeVideoPlayer, !demoPlaylist.isEmpty {
             player.setPlaylist(demoPlaylist, currentItemId: videoId)
+        }
+        if showsSubtitles {
+            (player as? KinescopeVideoPlayer)?.enableSubtitles()
         }
         player?.play()
         player?.pipDelegate = PipManager.shared

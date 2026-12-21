@@ -159,7 +159,10 @@ final class PlaylistTestViewController: UIViewController {
     private func ensureChrome() {
         guard !didInstallChrome else { return }
         didInstallChrome = true
-        playerHost.setLayout(with: .default)
+        playerHost.setLayout(with: .builder()
+            .setShowsPoster(false)
+            .setPictureInPicture(true)
+            .build())
     }
 
     private func play(_ videoId: String) {
@@ -180,6 +183,8 @@ final class PlaylistTestViewController: UIViewController {
         }
         releasePlayer()
         let next = KinescopeVideoPlayer(config: .init(videoId: videoId))
+        next.pipDelegate = PipManager.shared
+        PipManager.shared.closePipIfNeeded(with: videoId)
         next.attach(view: playerHost)
         next.play()
         player = next
