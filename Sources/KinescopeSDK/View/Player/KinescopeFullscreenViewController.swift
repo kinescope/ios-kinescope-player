@@ -235,13 +235,21 @@ extension KinescopeFullscreenViewController {
     }
 
     @discardableResult
-    static func dismiss(with completion: @escaping () -> Void) -> Bool {
+    static func dismiss(with done: @escaping () -> Void) -> Bool {
         guard let controller = presentedInstance,
               let presenting = controller.presentingViewController,
               !isTransitioning else {
             return false
         }
         isTransitioning = true
+        // Captions are laid out for the screen, not the video: while the picture turns and shrinks they stood
+        // apart from it, rewrapped and clipped. Hidden for the whole way back, shown once the player is on the page.
+        let captions = (controller.hostedPlayerView ?? controller.playerView)?.subtitleOverlay
+        hideCaptions(captions)
+        let completion = {
+            done()
+            revealCaptions(captions)
+        }
         let byRotation = rotationDriven
         rotationDriven = false
         let current = controller.view.window?.windowScene?.interfaceOrientation
@@ -344,19 +352,7 @@ extension KinescopeFullscreenViewController {
 
     /// Moves the hosted player to its place on the page (``returnFrameInWindow``), fading this controller's background
     /// so the page (in the window under an over-full-screen presentation) shows around it, then runs `completion`.
-    func glideToReturnFrame(_ returnFrame: CGRect?, then done: @escaping () -> Void) {
-        // Upright again, the captions sit at the bottom of the whole screen, under the letterboxed video,
-        // and rose with the player as it shrank. Fade them out for the glide; back once the player is on the page.
-        let captions = (hostedPlayerView ?? playerView)?.subtitleOverlay
-        UIView.animate(withDuration: 0.12) {
-            captions?.alpha = 0
-        }
-        let completion = {
-            done()
-            UIView.animate(withDuration: 0.2) {
-                captions?.alpha = 1
-            }
-        }
+    func glideToReturnFrame(_ returnFrame: CGRect?, then completion: @escaping () -> Void) {
         // Only into a place on screen: a place outside the window (the page laid out differently meanwhile) would
         // send the video off the screen before the page shows it where it really is.
         guard let moved = hostedPlayerView ?? playerView, let frame = returnFrame, let window = view.window,
@@ -397,6 +393,17 @@ extension KinescopeFullscreenViewController {
             // The background stays clear: the dismiss can leave this view on screen for one more frame, and a black
             // put back here showed as a full black frame between the glide and the page.
             completion()
+        }
+    }
+
+    static func hideCaptions(_ captions: UIView?) {
+        captions?.layer.removeAllAnimations()
+        captions?.alpha = 0
+    }
+
+    static func revealCaptions(_ captions: UIView?) {
+        UIView.animate(withDuration: 0.2, delay: 0.05) {
+            captions?.alpha = 1
         }
     }
 
@@ -469,12 +476,20 @@ extension KinescopeFullscreenViewController {
 
     /// Turns and grows the player over the upright page, then switches the window to landscape at once:
     /// the picture is already where landscape puts it, so the switch does not show.
-    func runHandTurnIn(then done: @escaping () -> Void) {
+    func runHandTurnIn(then finish: @escaping () -> Void) {
         guard let moved = hostedPlayerView ?? playerView, let angle = Self.turnAngle(for: config.orientation) else {
             keepsPortraitForHandTurn = false
             pinPlayer()
-            done()
+            finish()
             return
+        }
+        // Laid out for the inline player, the captions rewrapped and stood off the turning picture: hidden while
+        // it turns, shown once it fills the screen.
+        let captions = moved.subtitleOverlay
+        Self.hideCaptions(captions)
+        let done = {
+            finish()
+            Self.revealCaptions(captions)
         }
         let background = config.backgroundColor
         UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut]) {
@@ -548,12 +563,18 @@ extension KinescopeFullscreenViewController {
         return returnFrameInWindow
     }
 
-    func expandFromInlineFrame(then completion: @escaping () -> Void) {
+    func expandFromInlineFrame(then done: @escaping () -> Void) {
         guard playerViewConfig.animatesFullscreen, scalesFromSource, !isRotationDriven,
               let moved = hostedPlayerView ?? playerView, let frame = returnFrameInWindow, let window = view.window,
               frame.width > 1, frame.height > 1, window.bounds.insetBy(dx: -1, dy: -1).contains(frame) else {
-            completion()
+            done()
             return
+        }
+        let captions = moved.subtitleOverlay
+        Self.hideCaptions(captions)
+        let completion = {
+            done()
+            Self.revealCaptions(captions)
         }
         NSLayoutConstraint.deactivate(hostConstraints)
         moved.translatesAutoresizingMaskIntoConstraints = true
